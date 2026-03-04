@@ -25,19 +25,19 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Foundation & API Validation
-**Goal**: Project structure exists with working config, credentials load from .env, and the Google Fit REST API is confirmed alive (or a fallback plan is locked in)
+**Goal**: Project structure exists with working config, credentials load from .env, and the Fitbit Web API is confirmed alive for Pixel Watch biometrics (or a fallback plan is locked in)
 **Depends on**: Nothing (first phase)
 **Requirements**: CFG-01, CFG-02, CFG-03
 **Success Criteria** (what must be TRUE):
-  1. Running `python main.py --dry-run` loads config from `.env` and `program.json` without errors
-  2. `program.json` contains A/B/C session definitions with exercises, and changing it changes pipeline behavior
-  3. A test script successfully authenticates with Google Fit REST API and retrieves any data point (or: a documented fallback is chosen and validated)
+  1. Running `python main.py --dry-run` loads config from `.env` and `config.yaml` without errors
+  2. `config.yaml` contains A/B/C session definitions with exercises, and changing it changes pipeline behavior
+  3. A test script successfully authenticates with Fitbit Web API and retrieves any data point (or: a documented fallback is chosen and validated)
   4. All credentials are in `.env`, zero secrets in source code
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 01-01: Project scaffolding, .env config, program.json schema
-- [ ] 01-02: Google Fit API validation spike and OAuth setup
+- [ ] 01-01-PLAN.md — Project scaffolding, .env config, config.yaml validation, main.py --dry-run
+- [ ] 01-02-PLAN.md — Fitbit Web API validation spike and OAuth setup
 
 ### Phase 2: Google Fit Integration
 **Goal**: Pipeline reliably fetches overnight HRV, resting heart rate, sleep duration, and sleep score from Google Fit for the last 24 hours
