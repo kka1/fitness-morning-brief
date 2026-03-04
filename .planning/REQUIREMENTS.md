@@ -1,7 +1,7 @@
 # Requirements: Fitness Morning Brief
 
 **Defined:** 2026-03-04
-**Core Value:** Remove morning decision fatigue — wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
+**Core Value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
 
 ## v1 Requirements
 
@@ -35,7 +35,7 @@
 ### Delivery & Operations
 
 - [ ] **OPS-01**: Pipeline sends HTML morning brief email via Gmail at 8:30 AM CST daily
-- [ ] **OPS-02**: Pipeline handles missing data gracefully — sends degraded brief with available data and flags gaps
+- [ ] **OPS-02**: Pipeline handles missing data gracefully -- sends degraded brief with available data and flags gaps
 - [ ] **OPS-03**: Pipeline manages OAuth tokens for Google and Withings with automatic refresh and atomic file persistence
 - [ ] **OPS-04**: Pipeline sends failure notification email if it crashes, with error details
 - [ ] **OPS-05**: Pipeline logs all operations to rotating log file (fetch results, token refreshes, errors)
@@ -84,36 +84,36 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DATA-01 | TBD | Pending |
-| DATA-02 | TBD | Pending |
-| DATA-03 | TBD | Pending |
-| DATA-04 | TBD | Pending |
-| DATA-05 | TBD | Pending |
-| COACH-01 | TBD | Pending |
-| COACH-02 | TBD | Pending |
-| COACH-03 | TBD | Pending |
-| COACH-04 | TBD | Pending |
-| COACH-05 | TBD | Pending |
-| BODY-01 | TBD | Pending |
-| BODY-02 | TBD | Pending |
-| AI-01 | TBD | Pending |
-| AI-02 | TBD | Pending |
-| AI-03 | TBD | Pending |
-| OPS-01 | TBD | Pending |
-| OPS-02 | TBD | Pending |
-| OPS-03 | TBD | Pending |
-| OPS-04 | TBD | Pending |
-| OPS-05 | TBD | Pending |
-| OPS-06 | TBD | Pending |
-| CFG-01 | TBD | Pending |
-| CFG-02 | TBD | Pending |
-| CFG-03 | TBD | Pending |
+| DATA-01 | Phase 2 | Pending |
+| DATA-02 | Phase 3 | Pending |
+| DATA-03 | Phase 4 | Pending |
+| DATA-04 | Phase 4 | Pending |
+| DATA-05 | Phase 4 | Pending |
+| COACH-01 | Phase 6 | Pending |
+| COACH-02 | Phase 6 | Pending |
+| COACH-03 | Phase 6 | Pending |
+| COACH-04 | Phase 6 | Pending |
+| COACH-05 | Phase 6 | Pending |
+| BODY-01 | Phase 5 | Pending |
+| BODY-02 | Phase 5 | Pending |
+| AI-01 | Phase 7 | Pending |
+| AI-02 | Phase 7 | Pending |
+| AI-03 | Phase 7 | Pending |
+| OPS-01 | Phase 8 | Pending |
+| OPS-02 | Phase 9 | Pending |
+| OPS-03 | Phase 3 | Pending |
+| OPS-04 | Phase 8 | Pending |
+| OPS-05 | Phase 8 | Pending |
+| OPS-06 | Phase 8 | Pending |
+| CFG-01 | Phase 1 | Pending |
+| CFG-02 | Phase 1 | Pending |
+| CFG-03 | Phase 1 | Pending |
 
 **Coverage:**
 - v1 requirements: 24 total
-- Mapped to phases: 0
-- Unmapped: 24 (pending roadmap creation)
+- Mapped to phases: 24
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-04 after initial definition*
+*Last updated: 2026-03-04 after roadmap creation*

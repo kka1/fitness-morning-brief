@@ -1,0 +1,180 @@
+# Roadmap: Fitness Morning Brief
+
+## Overview
+
+This roadmap delivers an automated daily pipeline that pulls biometric and workout data from three sources (Google Fit, Withings, Hevy/Strong), computes readiness and coaching insights, sends everything to Claude for a personalized morning brief, and emails it at 8:30 AM CST. The pipeline is built source-by-source with a shared foundation, then layered with analysis, AI generation, and operational hardening. Phase 1 validates the critical Google Fit API risk before committing to the architecture.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Foundation & API Validation** - Project scaffolding, config structure, and live verification that Google Fit REST API works
+- [ ] **Phase 2: Google Fit Integration** - Pull HRV, resting heart rate, sleep data from Google Fit REST API
+- [ ] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
+- [ ] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
+- [ ] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
+- [ ] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
+- [ ] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
+- [ ] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
+- [ ] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
+
+## Phase Details
+
+### Phase 1: Foundation & API Validation
+**Goal**: Project structure exists with working config, credentials load from .env, and the Google Fit REST API is confirmed alive (or a fallback plan is locked in)
+**Depends on**: Nothing (first phase)
+**Requirements**: CFG-01, CFG-02, CFG-03
+**Success Criteria** (what must be TRUE):
+  1. Running `python main.py --dry-run` loads config from `.env` and `program.json` without errors
+  2. `program.json` contains A/B/C session definitions with exercises, and changing it changes pipeline behavior
+  3. A test script successfully authenticates with Google Fit REST API and retrieves any data point (or: a documented fallback is chosen and validated)
+  4. All credentials are in `.env`, zero secrets in source code
+**Plans**: TBD
+
+Plans:
+- [ ] 01-01: Project scaffolding, .env config, program.json schema
+- [ ] 01-02: Google Fit API validation spike and OAuth setup
+
+### Phase 2: Google Fit Integration
+**Goal**: Pipeline reliably fetches overnight HRV, resting heart rate, sleep duration, and sleep score from Google Fit for the last 24 hours
+**Depends on**: Phase 1
+**Requirements**: DATA-01
+**Success Criteria** (what must be TRUE):
+  1. Running the data fetcher prints yesterday's HRV (ms), resting heart rate (bpm), sleep hours, and sleep score to stdout
+  2. When Google Fit has no data for a metric, the fetcher returns None for that field (not crash)
+  3. OAuth token persists across runs without re-prompting for consent
+**Plans**: TBD
+
+Plans:
+- [ ] 02-01: Google Fit OAuth flow and token persistence
+- [ ] 02-02: HRV, RHR, and sleep data fetchers with error handling
+
+### Phase 3: Withings Integration
+**Goal**: Pipeline reliably fetches weight, body fat %, and muscle mass from Withings with automatic token refresh
+**Depends on**: Phase 1
+**Requirements**: DATA-02, OPS-03
+**Success Criteria** (what must be TRUE):
+  1. Running the Withings fetcher prints today's weight (kg and lb), body fat %, and muscle mass (kg)
+  2. If no weigh-in today, fetcher returns the most recent available reading with a "stale data" flag
+  3. After token expires, next run automatically refreshes the token and completes the fetch without manual intervention
+  4. Token refresh uses atomic file writes (write temp, rename) so a crash mid-write never corrupts `token_store.json`
+**Plans**: TBD
+
+Plans:
+- [ ] 03-01: Withings OAuth setup and token refresh flow
+- [ ] 03-02: Body composition data fetcher with unit conversion and fallback logic
+
+### Phase 4: Workout Data Integration
+**Goal**: Pipeline ingests workout history from Hevy API (or Strong CSV fallback) and stores it in SQLite for history queries
+**Depends on**: Phase 1
+**Requirements**: DATA-03, DATA-04, DATA-05
+**Success Criteria** (what must be TRUE):
+  1. Running the workout fetcher pulls the last 3 sessions from Hevy API with exercise names, sets, reps, and weights
+  2. If Hevy is unavailable, fetcher falls back to parsing the latest Strong CSV from Google Drive and extracts the same data
+  3. Fetched sessions are stored in SQLite and survive across pipeline runs
+  4. Querying SQLite returns all-time per-exercise PRs (heaviest weight x reps)
+**Plans**: TBD
+
+Plans:
+- [ ] 04-01: SQLite schema and data access layer
+- [ ] 04-02: Hevy API integration
+- [ ] 04-03: Strong CSV parser and Google Drive polling (fallback)
+
+### Phase 5: Body Composition Analysis
+**Goal**: Pipeline computes meaningful body composition trends from stored Withings data
+**Depends on**: Phase 3
+**Requirements**: BODY-01, BODY-02
+**Success Criteria** (what must be TRUE):
+  1. Pipeline outputs 7-day rolling averages for weight, body fat %, and muscle mass
+  2. Pipeline outputs weekly rate of change for weight and flags when weight loss exceeds 1% body weight per week
+  3. When fewer than 7 days of data exist, averages use available data with a "limited data" note
+**Plans**: TBD
+
+Plans:
+- [ ] 05-01: Rolling average and rate-of-change calculations in engine.py
+
+### Phase 6: Readiness & Coaching Engine
+**Goal**: Pipeline produces a readiness verdict with reasoning, knows which session is next, and calculates specific overload targets per exercise
+**Depends on**: Phase 2, Phase 4
+**Requirements**: COACH-01, COACH-02, COACH-03, COACH-04, COACH-05
+**Success Criteria** (what must be TRUE):
+  1. Given HRV data, engine outputs green/yellow/red readiness with a plain-English sentence explaining why (e.g., "HRV 62ms is 15% above your 14-day average of 54ms -- push hard today")
+  2. During first 14 days (cold start), engine always returns yellow with a "building your baseline" message
+  3. Engine correctly identifies whether today is a workout day (A, B, or C) or rest day based on workout history and rotation
+  4. For workout days, engine outputs per-exercise targets: last performance + overload increment (compound +5lb, isolation +2.5lb or +1 rep)
+  5. For rest days, engine outputs active recovery suggestion and tomorrow's session preview with targets
+**Plans**: TBD
+
+Plans:
+- [ ] 06-01: HRV readiness scoring with 14-day baseline and cold start
+- [ ] 06-02: A/B/C session rotation tracker
+- [ ] 06-03: Progressive overload calculator
+
+### Phase 7: AI Brief Generation
+**Goal**: All data flows into a structured Claude prompt that produces a 4-section morning brief grounded in the user's actual numbers
+**Depends on**: Phase 5, Phase 6
+**Requirements**: AI-01, AI-02, AI-03
+**Success Criteria** (what must be TRUE):
+  1. Prompt includes all biometric data, last 3 sessions, PRs, body comp trends, readiness verdict, and today's plan
+  2. Claude response contains exactly 4 sections: Readiness, Today's Session, Body Recomp Pulse, One Coaching Note
+  3. Claude's exercise recommendations reference only exercises in the user's program.json (no invented exercises)
+  4. Claude's weight/rep targets match the progressive overload numbers computed by the engine (not hallucinated)
+**Plans**: TBD
+
+Plans:
+- [ ] 07-01: Prompt builder assembling all data sources
+- [ ] 07-02: Claude API client with response validation
+
+### Phase 8: Email Delivery & Operations
+**Goal**: Morning brief arrives as a well-formatted HTML email at 8:30 AM CST, and pipeline failures produce alert emails
+**Depends on**: Phase 7
+**Requirements**: OPS-01, OPS-04, OPS-05, OPS-06
+**Success Criteria** (what must be TRUE):
+  1. Running the pipeline produces an HTML email in the user's Gmail inbox with readable formatting (headers, bold targets, structured sections)
+  2. Running with `--dry-run` prints the full email to stdout and sends nothing
+  3. If the pipeline crashes, an error notification email is sent with the traceback
+  4. All pipeline operations (fetches, token refreshes, Claude calls, email sends, errors) are logged to a rotating log file
+  5. Cron/launchd entry runs the pipeline at 8:30 AM CST (14:30 UTC) daily
+**Plans**: TBD
+
+Plans:
+- [ ] 08-01: Gmail API HTML email sender
+- [ ] 08-02: Failure notification, logging, and dry-run flag
+- [ ] 08-03: Cron/launchd scheduling setup
+
+### Phase 9: Graceful Degradation & End-to-End
+**Goal**: Pipeline sends a useful brief even when data sources are partially unavailable, and the full pipeline works end-to-end
+**Depends on**: Phase 8
+**Requirements**: OPS-02
+**Success Criteria** (what must be TRUE):
+  1. With Google Fit down, pipeline sends a brief using Withings + workout data, with "HRV unavailable" flagged and readiness defaulting to yellow
+  2. With Withings down, pipeline sends a brief using Google Fit + workout data, with "No weigh-in data" flagged and body comp section showing last known values
+  3. With workout source down, pipeline sends a brief using biometric data only, with rest day recommendation
+  4. Full pipeline runs end-to-end from data fetch to email delivery with real API calls and produces a correct morning brief
+**Plans**: TBD
+
+Plans:
+- [ ] 09-01: Degraded brief logic for each failure mode
+- [ ] 09-02: End-to-end integration test with live APIs
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
+Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Foundation & API Validation | 0/2 | Not started | - |
+| 2. Google Fit Integration | 0/2 | Not started | - |
+| 3. Withings Integration | 0/2 | Not started | - |
+| 4. Workout Data Integration | 0/3 | Not started | - |
+| 5. Body Composition Analysis | 0/1 | Not started | - |
+| 6. Readiness & Coaching Engine | 0/3 | Not started | - |
+| 7. AI Brief Generation | 0/2 | Not started | - |
+| 8. Email Delivery & Operations | 0/3 | Not started | - |
+| 9. Graceful Degradation & End-to-End | 0/2 | Not started | - |
