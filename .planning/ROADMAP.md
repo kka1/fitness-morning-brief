@@ -62,11 +62,11 @@ Plans:
   2. If no weigh-in today, fetcher returns the most recent available reading with a "stale data" flag
   3. After token expires, next run automatically refreshes the token and completes the fetch without manual intervention
   4. Token refresh uses atomic file writes (write temp, rename) so a crash mid-write never corrupts `token_store.json`
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 03-01: Withings OAuth setup and token refresh flow
-- [ ] 03-02: Body composition data fetcher with unit conversion and fallback logic
+- [ ] 03-01-PLAN.md — Withings OAuth setup script and token management (load/save/refresh)
+- [ ] 03-02-PLAN.md — BodyComposition dataclass, fetcher with value decoding and stale-data fallback
 
 ### Phase 4: Workout Data Integration
 **Goal**: Pipeline ingests workout history from Hevy API (or Strong CSV fallback) and stores it in SQLite for history queries
