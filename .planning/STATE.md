@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 4 of 9 (Workout Data Integration)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-03-05 -- Completed 04-01-PLAN.md
+Last activity: 2026-03-05 -- Completed 04-02-PLAN.md
 
-Progress: [████░░░░░░] 35%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
+- Total plans completed: 8
 - Average duration: -
 - Total execution time: -
 
@@ -30,10 +30,10 @@ Progress: [████░░░░░░] 35%
 | 1 | 2/2 | - | - |
 | 2 | 2/2 | - | - |
 | 3 | 2/2 | - | - |
-| 4 | 1/3 | - | - |
+| 4 | 2/3 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 02-01 ✓, 03-01 ✓, 03-02 ✓, 02-02 ✓, 04-01 ✓
+- Last 5 plans: 03-01 ✓, 03-02 ✓, 02-02 ✓, 04-01 ✓, 04-02 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -61,6 +61,9 @@ Recent decisions affecting current work:
 - [02-02]: Sleep stage data (deep/REM/light/wake) returns None from Fitbit API -- may need different endpoint or not available for Pixel Watch
 - [04-01]: WorkoutStore uses datetime.now(timezone.utc) instead of deprecated utcnow()
 - [04-01]: PR query uses subquery join to get correct reps at max weight (avoids SQLite GROUP BY quirk)
+- [04-02]: Hevy API uses api-key header (not Bearer token) per their API spec
+- [04-02]: 7-day re-fetch window on incremental sync catches edited workouts via upsert
+- [04-02]: Graceful degradation: API errors return collected data, empty key returns 0
 
 ### Pending Todos
 
@@ -74,5 +77,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 04-01-PLAN.md. WorkoutStore data access layer done. Next: 04-02 (Hevy API fetcher) or 04-03 (Strong CSV parser).
+Stopped at: Completed 04-02-PLAN.md. Hevy API client done. Next: 04-03 (Strong CSV parser).
 Resume file: None
