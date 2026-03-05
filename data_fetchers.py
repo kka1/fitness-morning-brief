@@ -31,6 +31,20 @@ class BiometricData:
     rem_minutes: int | None = None
     light_minutes: int | None = None
     wake_minutes: int | None = None
+    hrv_deep_rmssd: float | None = None
+    breathing_rate: float | None = None
+    spo2_avg: float | None = None
+    spo2_min: float | None = None
+    spo2_max: float | None = None
+    skin_temp_deviation: float | None = None
+    wake_count: int | None = None
+    hr_zone_fat_burn_min: int | None = None
+    hr_zone_cardio_min: int | None = None
+    hr_zone_peak_min: int | None = None
+    active_zone_minutes: int | None = None
+    vo2_max_low: float | None = None
+    vo2_max_high: float | None = None
+    ecg_readings: list | None = None
     steps: int | None = None
 
     @property
@@ -40,6 +54,8 @@ class BiometricData:
             self.hrv_rmssd is not None,
             self.resting_hr is not None,
             self.sleep_hours is not None,
+            self.breathing_rate is not None,
+            self.spo2_avg is not None,
         ])
 
     def to_dict(self) -> dict:
@@ -360,8 +376,8 @@ def get_fitbit_client() -> fitbit.Fitbit:
 # Data fetch functions
 # ---------------------------------------------------------------------------
 
-def fetch_hrv(client: fitbit.Fitbit, target_date: date | None = None) -> float | None:
-    """Fetch daily HRV (rmssd) from Fitbit. Returns float or None."""
+def fetch_hrv(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
+    """Fetch daily HRV from Fitbit. Returns dict with daily_rmssd and deep_rmssd."""
     target = target_date or date.today()
     date_str = target.strftime("%Y-%m-%d")
     try:
@@ -369,25 +385,41 @@ def fetch_hrv(client: fitbit.Fitbit, target_date: date | None = None) -> float |
         resp = client.make_request(url)
         hrv_data = resp.get("hrv", [])
         if hrv_data and "value" in hrv_data[0]:
-            return hrv_data[0]["value"].get("dailyRmssd")
+            value = hrv_data[0]["value"]
+            return {
+                "daily_rmssd": value.get("dailyRmssd"),
+                "deep_rmssd": value.get("deepRmssd"),
+            }
     except Exception as e:
         print(f"HRV fetch error: {e}")
-    return None
+    return {"daily_rmssd": None, "deep_rmssd": None}
 
 
-def fetch_resting_hr(client: fitbit.Fitbit, target_date: date | None = None) -> int | None:
-    """Fetch resting heart rate from Fitbit. Returns int or None."""
+def fetch_resting_hr(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
+    """Fetch resting heart rate and HR zones from Fitbit.
+
+    Returns dict with resting_hr (int) and hr_zones (dict of zone minutes).
+    """
     target = target_date or date.today()
     date_str = target.strftime("%Y-%m-%d")
+    default = {"resting_hr": None, "hr_zones": {"fat_burn": None, "cardio": None, "peak": None}}
     try:
         url = f"https://api.fitbit.com/1/user/-/activities/heart/date/{date_str}/1d.json"
         resp = client.make_request(url)
         heart_data = resp.get("activities-heart", [])
         if heart_data:
-            return heart_data[0].get("value", {}).get("restingHeartRate")
+            value = heart_data[0].get("value", {})
+            rhr = value.get("restingHeartRate")
+            zones = {"fat_burn": None, "cardio": None, "peak": None}
+            zone_name_map = {"Fat Burn": "fat_burn", "Cardio": "cardio", "Peak": "peak"}
+            for zone in value.get("heartRateZones", []):
+                key = zone_name_map.get(zone.get("name"))
+                if key:
+                    zones[key] = zone.get("minutes")
+            return {"resting_hr": rhr, "hr_zones": zones}
     except Exception as e:
         print(f"Resting HR fetch error: {e}")
-    return None
+    return default
 
 
 def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
@@ -404,6 +436,7 @@ def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
         "rem_minutes": None,
         "light_minutes": None,
         "wake_minutes": None,
+        "wake_count": None,
     }
     try:
         resp = client.get_sleep(target)
@@ -421,6 +454,7 @@ def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
             result["rem_minutes"] = summary.get("rem", {}).get("minutes")
             result["light_minutes"] = summary.get("light", {}).get("minutes")
             result["wake_minutes"] = summary.get("wake", {}).get("minutes")
+            result["wake_count"] = summary.get("wake", {}).get("count")
     except Exception as e:
         print(f"Sleep fetch error: {e}")
     return result
@@ -459,20 +493,41 @@ def fetch_all_biometrics(target_date: date | None = None) -> BiometricData:
         return BiometricData(date=target)
 
     hrv = fetch_hrv(client, target)
-    rhr = fetch_resting_hr(client, target)
+    rhr_data = fetch_resting_hr(client, target)
     sleep = fetch_sleep(client, target)
     steps = fetch_steps(client, target)
+    spo2 = fetch_spo2(client, target)
+    br = fetch_breathing_rate(client, target)
+    skin_temp = fetch_skin_temp(client, target)
+    azm = fetch_azm(client, target)
+    vo2 = fetch_vo2_max(client, target)
+    ecg = fetch_ecg(client, target)
+    hr_zones = rhr_data.get("hr_zones", {})
 
     return BiometricData(
         date=target,
-        hrv_rmssd=hrv,
-        resting_hr=rhr,
+        hrv_rmssd=hrv["daily_rmssd"],
+        resting_hr=rhr_data["resting_hr"],
         sleep_hours=sleep["sleep_hours"],
         sleep_efficiency=sleep["efficiency"],
         deep_minutes=sleep["deep_minutes"],
         rem_minutes=sleep["rem_minutes"],
         light_minutes=sleep["light_minutes"],
         wake_minutes=sleep["wake_minutes"],
+        hrv_deep_rmssd=hrv["deep_rmssd"],
+        breathing_rate=br,
+        spo2_avg=spo2["avg"],
+        spo2_min=spo2["min"],
+        spo2_max=spo2["max"],
+        skin_temp_deviation=skin_temp,
+        wake_count=sleep["wake_count"],
+        hr_zone_fat_burn_min=hr_zones.get("fat_burn"),
+        hr_zone_cardio_min=hr_zones.get("cardio"),
+        hr_zone_peak_min=hr_zones.get("peak"),
+        active_zone_minutes=azm,
+        vo2_max_low=vo2["low"],
+        vo2_max_high=vo2["high"],
+        ecg_readings=ecg,
         steps=steps,
     )
 
@@ -489,6 +544,7 @@ def test_fitbit_connection() -> None:
 
     print(f"Date:             {bio.date}")
     print(f"HRV (dailyRmssd): {bio.hrv_rmssd}")
+    print(f"HRV (deepRmssd):  {bio.hrv_deep_rmssd}")
     print(f"Resting HR:       {bio.resting_hr}")
     print(f"Sleep hours:      {bio.sleep_hours}")
     print(f"Sleep efficiency: {bio.sleep_efficiency}")
@@ -496,6 +552,19 @@ def test_fitbit_connection() -> None:
     print(f"REM minutes:      {bio.rem_minutes}")
     print(f"Light minutes:    {bio.light_minutes}")
     print(f"Wake minutes:     {bio.wake_minutes}")
+    print(f"Wake count:       {bio.wake_count}")
+    print(f"Breathing rate:   {bio.breathing_rate}")
+    print(f"SpO2 avg:         {bio.spo2_avg}")
+    print(f"SpO2 min:         {bio.spo2_min}")
+    print(f"SpO2 max:         {bio.spo2_max}")
+    print(f"Skin temp dev:    {bio.skin_temp_deviation}")
+    print(f"HR zone fat burn: {bio.hr_zone_fat_burn_min} min")
+    print(f"HR zone cardio:   {bio.hr_zone_cardio_min} min")
+    print(f"HR zone peak:     {bio.hr_zone_peak_min} min")
+    print(f"Active zone min:  {bio.active_zone_minutes}")
+    print(f"VO2 Max low:      {bio.vo2_max_low}")
+    print(f"VO2 Max high:     {bio.vo2_max_high}")
+    print(f"ECG readings:     {bio.ecg_readings}")
     print(f"Steps:            {bio.steps}")
 
     status = "SUCCESS - data retrieved" if bio.has_any_data else "Connected but no data for today (try yesterday)"
