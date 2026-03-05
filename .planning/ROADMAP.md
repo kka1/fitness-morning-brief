@@ -96,10 +96,10 @@ Plans:
   1. Pipeline outputs 7-day rolling averages for weight, body fat %, and muscle mass
   2. Pipeline outputs weekly rate of change for weight and flags when weight loss exceeds 1% body weight per week
   3. When fewer than 7 days of data exist, averages use available data with a "limited data" note
-**Plans**: TBD
+**Plans**: 1 plan
 
 Plans:
-- [ ] 05-01: Rolling average and rate-of-change calculations in engine.py
+- [ ] 05-01-PLAN.md — Multi-day Withings fetch + analyze_body_composition() with rolling averages, rate of change, trend labels, and alert flags
 
 ### Phase 6: Readiness & Coaching Engine
 **Goal**: Pipeline produces a readiness verdict with reasoning, knows which session is next, and calculates specific overload targets per exercise
