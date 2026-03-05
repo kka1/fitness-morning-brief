@@ -330,6 +330,91 @@ def fetch_withings_body_composition(target_date: date | None = None) -> BodyComp
 
 
 # ---------------------------------------------------------------------------
+# Withings multi-day history fetch
+# ---------------------------------------------------------------------------
+
+def fetch_withings_history(
+    days: int = 14, target_date: date | None = None
+) -> list[BodyComposition]:
+    """Fetch multiple days of Withings body composition data.
+
+    Unlike fetch_withings_body_composition (single-day, latest only), this
+    returns ALL measurement groups across the date range -- needed for
+    rolling-average and trend analysis.
+
+    Args:
+        days: Number of days of history to fetch (default 14).
+        target_date: End date of the range (default today).
+
+    Returns:
+        List of BodyComposition objects sorted by date ascending.
+        Empty list on any error (graceful degradation).
+    """
+    try:
+        access_token = _ensure_valid_withings_token()
+        target = target_date or date.today()
+
+        # Compute date range: (target - days + 1) through end of target day
+        start_date = target - timedelta(days=days - 1)
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(target + timedelta(days=1), datetime.min.time())
+        start_ts = int(start_dt.timestamp())
+        end_ts = int(end_dt.timestamp())
+
+        resp = requests.post(
+            WITHINGS_MEASURE_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            data={
+                "action": "getmeas",
+                "category": 1,
+                "startdate": start_ts,
+                "enddate": end_ts,
+            },
+        )
+        resp.raise_for_status()
+        result = resp.json()
+
+        if result.get("status") != 0:
+            raise RuntimeError(
+                f"Withings API error (status={result.get('status')}): {result}"
+            )
+
+        measuregrps = result.get("body", {}).get("measuregrps", [])
+        if not measuregrps:
+            return []
+
+        # Parse ALL measurement groups (not just latest)
+        readings: list[BodyComposition] = []
+        for grp in measuregrps:
+            measure_date = datetime.fromtimestamp(grp["date"])
+            values: dict[str, float] = {}
+            for measure in grp.get("measures", []):
+                mtype = measure.get("type")
+                if mtype in MEASURE_TYPES:
+                    field_name = MEASURE_TYPES[mtype]
+                    values[field_name] = _decode_withings_value(
+                        measure["value"], measure["unit"]
+                    )
+            readings.append(
+                BodyComposition(
+                    date=measure_date,
+                    weight_kg=values.get("weight_kg"),
+                    fat_pct=values.get("fat_pct"),
+                    muscle_kg=values.get("muscle_kg"),
+                    bone_kg=values.get("bone_kg"),
+                )
+            )
+
+        # Sort by date ascending
+        readings.sort(key=lambda r: r.date)
+        return readings
+
+    except Exception as e:
+        print(f"Withings history fetch error: {e}")
+        return []
+
+
+# ---------------------------------------------------------------------------
 # Withings validation / test
 # ---------------------------------------------------------------------------
 
