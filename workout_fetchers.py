@@ -225,3 +225,34 @@ def sync_hevy_workouts(
 
     print(f"Synced {len(raw_workouts)} workouts from Hevy ({new_workouts} new, {updated} updated)")
     return len(raw_workouts)
+
+
+# ---------------------------------------------------------------------------
+# CLI entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    store = WorkoutStore("workout_data.db")
+    try:
+        count = sync_hevy_workouts(store)
+        if count == 0:
+            print("\nNo workouts synced. Check your HEVY_API_KEY in .env")
+        else:
+            total = store.get_workout_count()
+            print(f"\nTotal workouts in DB: {total}")
+
+            sessions = store.get_last_sessions(3)
+            if sessions:
+                print(f"\nLast {len(sessions)} sessions:")
+                for s in sessions:
+                    ex_names = sorted(set(e.exercise_name for e in s.exercises))
+                    print(f"  {s.start_time.date()} | {s.title} | {len(s.exercises)} sets "
+                          f"({len(ex_names)} exercises)")
+
+            prs = store.get_exercise_prs()
+            if prs:
+                print(f"\nExercise PRs ({len(prs)}):")
+                for name, pr in sorted(prs.items()):
+                    print(f"  {name}: {pr['weight_kg']}kg ({pr['weight_lbs']}lbs) x {pr['reps']} reps")
+    finally:
+        store.close()

@@ -15,6 +15,16 @@ def main() -> None:
         action="store_true",
         help="Fetch and print biometric data from Fitbit",
     )
+    parser.add_argument(
+        "--brief",
+        action="store_true",
+        help="Run full pipeline: fetch data, score readiness, call Claude, print brief",
+    )
+    parser.add_argument(
+        "--sync-workouts",
+        action="store_true",
+        help="Sync workout data from Hevy API to local SQLite DB and print summary",
+    )
     args = parser.parse_args()
 
     # Importing config triggers .env and config.yaml loading + validation
@@ -45,6 +55,85 @@ def main() -> None:
     if config.PRS:
         print(f"\nPRs tracked: {len(config.PRS)} exercises")
 
+    if args.brief:
+        from datetime import date, timedelta
+        from data_fetchers import fetch_all_biometrics
+        from engine import (
+            compute_readiness,
+            determine_next_session,
+            build_system_prompt,
+            build_user_prompt,
+            call_claude,
+        )
+
+        yesterday = date.today() - timedelta(days=1)
+        print(f"\nFetching biometrics for {yesterday}...")
+        bio = fetch_all_biometrics(yesterday)
+
+        # Readiness — no history storage yet, so single-value baseline
+        hrv_history = [bio.hrv_rmssd] if bio.hrv_rmssd is not None else []
+        readiness = compute_readiness(bio.hrv_rmssd, hrv_history)
+        print(f"Readiness: {readiness['status'].upper()} — {readiness['note']}")
+
+        # Determine next session (no tracking of last session yet — start at first)
+        next_session = determine_next_session(None, config.SESSIONS)
+        print(f"Next session: {next_session['session_key']} — {next_session['session']['name']}")
+
+        # Build prompts
+        system_prompt = build_system_prompt()
+        user_prompt = build_user_prompt(
+            bio=bio,
+            readiness=readiness,
+            sessions_history=None,  # Strong CSV parser not built yet
+            prs=config.PRS,
+            next_session=next_session,
+            days_since_last=None,  # No tracking yet
+        )
+
+        print("\nCalling Claude API...\n")
+        brief = call_claude(system_prompt, user_prompt)
+        print("=" * 60)
+        print(brief)
+        print("=" * 60)
+        return
+
+    if args.sync_workouts:
+        from workout_fetchers import sync_hevy_workouts
+        from workout_store import WorkoutStore
+
+        store = WorkoutStore("workout_data.db")
+        try:
+            count = sync_hevy_workouts(store)
+            total = store.get_workout_count()
+            print(f"\nTotal workouts in DB: {total}")
+
+            if total > 0:
+                sessions = store.get_last_sessions(3)
+                if sessions:
+                    print(f"\nLast {len(sessions)} sessions:")
+                    for s in sessions:
+                        ex_names = sorted(set(e.exercise_name for e in s.exercises))
+                        print(f"  {s.start_time.date()} | {s.title} | "
+                              f"{len(s.exercises)} sets ({len(ex_names)} exercises)")
+
+                prs = store.get_exercise_prs()
+                if prs:
+                    print(f"\nExercise PRs ({len(prs)}):")
+                    for name, pr in sorted(prs.items()):
+                        print(f"  {name}: {pr['weight_kg']}kg "
+                              f"({pr['weight_lbs']}lbs) x {pr['reps']} reps")
+
+                volume = store.get_weekly_volume()
+                if volume:
+                    print(f"\nWeekly volume ({len(volume)} exercises):")
+                    for name, vol in sorted(volume.items()):
+                        vol_lbs = round(vol["volume_kg"] * 2.20462, 1)
+                        print(f"  {name}: {vol['volume_kg']:.0f}kg ({vol_lbs}lbs) "
+                              f"over {vol['total_sets']} sets")
+        finally:
+            store.close()
+        return
+
     if args.fetch:
         from datetime import date, timedelta
         from data_fetchers import fetch_all_biometrics
@@ -63,6 +152,7 @@ def main() -> None:
         print(f"REM Sleep:        {bio.rem_minutes} min" if bio.rem_minutes else "REM Sleep:        None")
         print(f"Light Sleep:      {bio.light_minutes} min" if bio.light_minutes else "Light Sleep:      None")
         print(f"Wake:             {bio.wake_minutes} min" if bio.wake_minutes else "Wake:             None")
+        print(f"Steps:            {bio.steps}" if bio.steps else "Steps:            None")
         print(f"\nData available: {bio.has_any_data}")
         return
 
