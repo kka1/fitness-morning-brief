@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phases 1, 2 (incl. gap closure), 3, 4 complete. Next: Phase 5 (Body Composition Analysis).
+**Current focus:** Phases 1-4 complete. Phase 5 in progress (1/1 plans complete). Next: Phase 6 or remaining phases.
 
 ## Current Position
 
-Phase: 4 of 9 (Workout Data Integration)
-Plan: 3 of 3 in current phase
-Status: Phase complete — verified (14/14 must-haves)
-Last activity: 2026-03-05 -- Completed 02-04 gap closure plan (Phase 2 now 4/4 complete)
+Phase: 5 of 9 (Body Composition Analysis)
+Plan: 1 of 1 in current phase
+Status: Phase complete
+Last activity: 2026-03-05 -- Completed 05-01-PLAN.md
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 55%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10
+- Total plans completed: 11
 - Average duration: -
 - Total execution time: -
 
@@ -31,9 +31,10 @@ Progress: [█████░░░░░] 50%
 | 2 | 4/4 | - | - |
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
+| 5 | 1/1 | ~2min | ~2min |
 
 **Recent Trend:**
-- Last 5 plans: 04-01 ✓, 04-02 ✓, 04-03 ✓, 02-03 ✓, 02-04 ✓
+- Last 5 plans: 04-02 ✓, 04-03 ✓, 02-03 ✓, 02-04 ✓, 05-01 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -71,6 +72,9 @@ Recent decisions affecting current work:
 - [02-04]: fetch_all_biometrics() wiring was already complete from 02-03 -- verified correct, no changes needed
 - [02-04]: Added 5 OAuth scopes to fitbit_setup.py to fix 403 errors on SpO2, breathing rate, skin temp, VO2 Max, ECG endpoints
 - [02-04]: Sleep stages remain None -- Pixel Watch API limitation, not a code bug; use sleep efficiency as proxy in readiness engine
+- [05-01]: Weight gets 5-label trend with rapid threshold alerts; fat/muscle get 3-label (no rapid labels)
+- [05-01]: Alert format: AlertFlag enum + human-readable message string (per user locked decision)
+- [05-01]: 0.3% stability band for trend direction; MIN_READINGS=2 for data sufficiency
 
 ### Pending Todos
 
@@ -78,11 +82,11 @@ None yet.
 
 ### Blockers/Concerns
 
-- Hevy API availability/pricing unverified. Phase 4 may need to pivot to Strong CSV as primary.
+- Hevy API costs money — user chose Strong CSV as primary data source (free). Hevy API code remains as optional upgrade.
 - Gmail OAuth testing-mode tokens may expire after 7 days. Phase 8 should consider SMTP with App Password as alternative.
 
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 02-04-PLAN.md -- Phase 2 gap closure done (4/4 plans complete). All Fitbit biometric fetchers wired, OAuth scopes fixed, end-to-end verified. Next: Phase 5 (Body Composition Analysis).
+Stopped at: Completed 05-01-PLAN.md -- Phase 5 complete (1/1 plans). fetch_withings_history() and analyze_body_composition() with trend analysis ready for prompt integration.
 Resume file: None
