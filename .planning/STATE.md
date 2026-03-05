@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 6 of 9 (Readiness & Coaching Engine)
-Plan: 2 of 3 in current phase
+Plan: 2 of 3 in current phase (06-01, 06-02 complete)
 Status: In progress
-Last activity: 2026-03-05 -- Completed 06-02-PLAN.md (WorkoutStore coaching query methods)
+Last activity: 2026-03-05 -- Completed 06-01-PLAN.md (Readiness Scoring Engine)
 
-Progress: [███████░░░] 65%
+Progress: [████████░░] 68%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12
+- Total plans completed: 13
 - Average duration: -
 - Total execution time: -
 
@@ -32,10 +32,10 @@ Progress: [███████░░░] 65%
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
 | 5 | 1/1 | ~2min | ~2min |
-| 6 | 1/3 | ~3min | ~3min |
+| 6 | 2/3 | ~7min | ~3.5min |
 
 **Recent Trend:**
-- Last 5 plans: 04-03 ✓, 02-03 ✓, 02-04 ✓, 05-01 ✓, 06-02 ✓
+- Last 5 plans: 02-03 ✓, 02-04 ✓, 05-01 ✓, 06-02 ✓, 06-01 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -76,6 +76,9 @@ Recent decisions affecting current work:
 - [05-01]: Weight gets 5-label trend with rapid threshold alerts; fat/muscle get 3-label (no rapid labels)
 - [05-01]: Alert format: AlertFlag enum + human-readable message string (per user locked decision)
 - [05-01]: 0.3% stability band for trend direction; MIN_READINGS=2 for data sufficiency
+- [06-01]: 14-day rolling average replaces 7-day for HRV baseline (fixes bug in original compute_readiness)
+- [06-01]: Sleep modifier can only downgrade readiness (green->yellow, yellow->red), never upgrade
+- [06-01]: build_user_prompt updated to accept ReadinessResult dataclass (backward-compatible with dict)
 - [06-02]: Subquery join pattern reused for get_exercise_attempt_history() best-set-per-session (same SQLite GROUP BY fix as 04-01)
 
 ### Pending Todos
@@ -90,5 +93,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 06-02-PLAN.md -- WorkoutStore coaching query methods (get_last_exercise_sets, get_exercise_attempt_history, get_last_session_info) ready for progressive overload calculator (06-03).
+Stopped at: Completed 06-01-PLAN.md -- ReadinessStatus enum, ReadinessResult frozen dataclass, upgraded compute_readiness() with 14-day baseline, sleep modifier, and cold start handling. Ready for 06-03 (progressive overload calculator).
 Resume file: None
