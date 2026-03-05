@@ -473,6 +473,130 @@ def fetch_steps(client: fitbit.Fitbit, target_date: date | None = None) -> int |
     return None
 
 
+def fetch_spo2(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
+    """Fetch SpO2 data from Fitbit. Returns dict with avg, min, max or all None."""
+    target = target_date or date.today()
+    date_str = target.strftime("%Y-%m-%d")
+    default = {"avg": None, "min": None, "max": None}
+    try:
+        url = f"https://api.fitbit.com/1/user/-/spo2/date/{date_str}.json"
+        resp = client.make_request(url)
+        value = resp.get("value")
+        if value:
+            return {
+                "avg": value.get("avg"),
+                "min": value.get("min"),
+                "max": value.get("max"),
+            }
+    except Exception as e:
+        print(f"SpO2 fetch error: {e}")
+    return default
+
+
+def fetch_breathing_rate(client: fitbit.Fitbit, target_date: date | None = None) -> float | None:
+    """Fetch breathing rate from Fitbit. Returns float or None."""
+    target = target_date or date.today()
+    date_str = target.strftime("%Y-%m-%d")
+    try:
+        url = f"https://api.fitbit.com/1/user/-/br/date/{date_str}.json"
+        resp = client.make_request(url)
+        br_data = resp.get("br", [])
+        if br_data and "value" in br_data[0]:
+            return br_data[0]["value"].get("breathingRate")
+    except Exception as e:
+        print(f"Breathing rate fetch error: {e}")
+    return None
+
+
+def fetch_skin_temp(client: fitbit.Fitbit, target_date: date | None = None) -> float | None:
+    """Fetch skin temperature deviation from Fitbit. Returns float or None."""
+    target = target_date or date.today()
+    date_str = target.strftime("%Y-%m-%d")
+    try:
+        url = f"https://api.fitbit.com/1/user/-/temp/skin/date/{date_str}.json"
+        resp = client.make_request(url)
+        temp_data = resp.get("tempSkin", [])
+        if temp_data and "value" in temp_data[0]:
+            return temp_data[0]["value"].get("nightlyRelative")
+    except Exception as e:
+        print(f"Skin temp fetch error: {e}")
+    return None
+
+
+def fetch_azm(client: fitbit.Fitbit, target_date: date | None = None) -> int | None:
+    """Fetch Active Zone Minutes from Fitbit. Returns int total or None."""
+    target = target_date or date.today()
+    date_str = target.strftime("%Y-%m-%d")
+    try:
+        url = f"https://api.fitbit.com/1/user/-/activities/active-zone-minutes/date/{date_str}/1d.json"
+        resp = client.make_request(url)
+        azm_data = resp.get("activities-active-zone-minutes", [])
+        if azm_data and "value" in azm_data[0]:
+            value = azm_data[0]["value"]
+            # Try total AZM first, then sum individual zones
+            total = value.get("activeZoneMinutes")
+            if total is not None:
+                return int(total)
+            # Fallback: sum individual zone minutes
+            fat_burn = value.get("fatBurnActiveZoneMinutes", 0) or 0
+            cardio = value.get("cardioActiveZoneMinutes", 0) or 0
+            peak = value.get("peakActiveZoneMinutes", 0) or 0
+            total_sum = fat_burn + cardio + peak
+            return int(total_sum) if total_sum > 0 else None
+    except Exception as e:
+        print(f"AZM fetch error: {e}")
+    return None
+
+
+def fetch_vo2_max(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
+    """Fetch VO2 Max (cardio score) from Fitbit. Returns dict with low and high or both None."""
+    target = target_date or date.today()
+    date_str = target.strftime("%Y-%m-%d")
+    default = {"low": None, "high": None}
+    try:
+        url = f"https://api.fitbit.com/1/user/-/cardioscore/date/{date_str}.json"
+        resp = client.make_request(url)
+        cardio_data = resp.get("cardioScore", [])
+        if cardio_data and "value" in cardio_data[0]:
+            value = cardio_data[0]["value"]
+            vo2_max = value.get("vo2Max")
+            if vo2_max is not None:
+                # Handle string range "XX-YY" format
+                if isinstance(vo2_max, str) and "-" in vo2_max:
+                    parts = vo2_max.split("-")
+                    return {"low": float(parts[0]), "high": float(parts[1])}
+                # Handle numeric single value
+                val = float(vo2_max)
+                return {"low": val, "high": val}
+    except Exception as e:
+        print(f"VO2 Max fetch error: {e}")
+    return default
+
+
+def fetch_ecg(client: fitbit.Fitbit, target_date: date | None = None) -> list | None:
+    """Fetch recent ECG readings from Fitbit. Returns list of reading summaries or None."""
+    target = target_date or (date.today() - timedelta(days=7))
+    date_str = target.strftime("%Y-%m-%d")
+    try:
+        url = f"https://api.fitbit.com/1/user/-/ecg/list.json?afterDate={date_str}&sort=desc&limit=10&offset=0"
+        resp = client.make_request(url)
+        readings = resp.get("ecgReadings", [])
+        if not readings:
+            return None
+        # Return summaries only (strip waveform data to keep payload small)
+        return [
+            {
+                "start_time": r.get("startTime"),
+                "avg_hr": r.get("averageHeartRate"),
+                "classification": r.get("resultClassification"),
+            }
+            for r in readings
+        ]
+    except Exception as e:
+        print(f"ECG fetch error: {e}")
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Unified biometric fetch
 # ---------------------------------------------------------------------------
