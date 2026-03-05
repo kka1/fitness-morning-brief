@@ -382,23 +382,399 @@ def analyze_body_composition(
 
 
 # ---------------------------------------------------------------------------
-# 2. Session rotation
+# 2. Session rotation & coaching engine
 # ---------------------------------------------------------------------------
 
+
+@dataclass(frozen=True)
+class ExerciseTarget:
+    """Progressive overload target for a single exercise."""
+
+    exercise_name: str
+    sets: int
+    rep_range: str
+    last_weight_kg: float | None
+    last_weight_lbs: float | None
+    last_reps: int | None
+    target_weight_kg: float | None
+    target_weight_lbs: float | None
+    target_reps: str  # rep range string e.g. "5-8"
+    increment_lbs: float  # from config progression_lbs (0 if string progression)
+    stalled: bool  # True if 3 consecutive failures
+    stall_count: int  # 0-3 consecutive failures
+    auto_deloaded: bool  # True if stall triggered 10% weight drop
+    deload_weight_kg: float | None  # ~70% of target, for red days
+    deload_weight_lbs: float | None
+    reasoning: str  # e.g. "Squat: last 180lb x 5 -> target 185lb x 5"
+
+
+@dataclass(frozen=True)
+class SessionPlan:
+    """Complete plan for today: workout or rest day."""
+
+    is_rest_day: bool
+    session_key: str | None  # "1", "2", "3" etc (None if rest day)
+    session_name: str | None  # "Full Body 1" (None if rest day)
+    readiness_status: str  # "green", "yellow", "red"
+    is_deload_suggested: bool  # True if readiness is red
+    targets: tuple[ExerciseTarget, ...] = ()  # per-exercise targets (empty if rest day)
+    deload_targets: tuple[ExerciseTarget, ...] = ()  # 70% targets (empty unless red)
+    tomorrow_session_key: str | None = None  # preview for rest days
+    tomorrow_session_name: str | None = None
+    tomorrow_targets: tuple[ExerciseTarget, ...] = ()  # preview targets for rest days
+    rest_day_suggestion: str = ""  # active recovery suggestion
+    reasoning: str = ""  # why today is rest/workout/deload
+
+
 def determine_next_session(last_session_key: str | None, sessions: dict) -> dict:
-    """Cycle through sorted session keys: A→B→C→A...
+    """Cycle through sorted session keys: 1→2→3→1... (or A→B→C→A...).
 
     Returns {"session_key": str, "session": dict}.
+    Kept for backward compatibility -- Phase 7 prompt builder references this.
     """
-    keys = sorted(sessions.keys())
+    keys = sorted(sessions.keys(), key=str)
 
-    if last_session_key is None or last_session_key not in keys:
+    if last_session_key is None or str(last_session_key) not in [str(k) for k in keys]:
         next_key = keys[0]
     else:
-        idx = keys.index(last_session_key)
+        str_keys = [str(k) for k in keys]
+        idx = str_keys.index(str(last_session_key))
         next_key = keys[(idx + 1) % len(keys)]
 
     return {"session_key": next_key, "session": sessions[next_key]}
+
+
+def _match_session_key(workout_title: str, sessions: dict) -> str | None:
+    """Match a workout title to a session key from config.
+
+    Tries exact match on session name first, then substring match.
+    Returns session key ("1", "2", "3" or "A", "B", "C") or None if no match.
+    """
+    keys = sorted(sessions.keys(), key=str)
+
+    # Exact match
+    for key in keys:
+        if sessions[key]["name"] == workout_title:
+            return str(key)
+
+    # Substring match (handles "Full Body 1 (updated)" matching "Full Body 1")
+    for key in keys:
+        if sessions[key]["name"] in workout_title:
+            return str(key)
+
+    return None
+
+
+def _rotate_session_key(current_key: str, sessions: dict) -> str:
+    """Get the next session key in rotation after current_key."""
+    keys = sorted(sessions.keys(), key=str)
+    str_keys = [str(k) for k in keys]
+    if str(current_key) in str_keys:
+        idx = str_keys.index(str(current_key))
+        return str(keys[(idx + 1) % len(keys)])
+    return str(keys[0])
+
+
+def determine_today_plan(
+    last_session_title: str | None,
+    last_session_date: date | None,
+    sessions: dict,  # config.SESSIONS
+    readiness_status: str,  # "green", "yellow", "red"
+    exercise_history: dict | None = None,  # {exercise_name: [attempt_dicts]}
+    exercise_last_sets: dict | None = None,  # {exercise_name: [set_dicts]}
+) -> SessionPlan:
+    """Determine today's training plan: workout session or rest day.
+
+    Combines workout rotation, rest day enforcement, readiness status,
+    and progressive overload targets into a single SessionPlan.
+
+    Rest day rules:
+    - If trained today: rest day
+    - If trained yesterday (< 2 days ago): rest day (minimum 1 rest day)
+    - Otherwise: workout day
+
+    Rotation: match last session title to config key, then advance.
+    """
+    today = date.today()
+
+    # --- Determine if rest day ---
+    is_rest_day = False
+    rest_reason = ""
+
+    if last_session_date is not None:
+        days_since = (today - last_session_date).days
+        if days_since == 0:
+            is_rest_day = True
+            rest_reason = "Rest day: already trained today."
+        elif days_since < 2:
+            is_rest_day = True
+            rest_reason = "Rest day: trained yesterday. Minimum 1 rest day between sessions."
+    # If last_session_date is None, it's a workout day (no history = start fresh)
+
+    # --- Determine session rotation ---
+    last_key = None
+    if last_session_title is not None:
+        last_key = _match_session_key(last_session_title, sessions)
+
+    # The session we would do today (or next workout day)
+    if last_key is not None:
+        today_key = _rotate_session_key(last_key, sessions)
+    else:
+        today_key = str(sorted(sessions.keys(), key=str)[0])
+
+    today_name = sessions[_session_key_lookup(today_key, sessions)]["name"]
+
+    if is_rest_day:
+        # Tomorrow's session is also today_key (the one we haven't done yet)
+        tomorrow_key = today_key
+        tomorrow_name = today_name
+        tomorrow_lookup = _session_key_lookup(tomorrow_key, sessions)
+        tomorrow_exercises = sessions[tomorrow_lookup]["exercises"]
+
+        # Compute tomorrow's targets preview
+        tomorrow_targets = compute_overload_targets(
+            tomorrow_exercises, exercise_last_sets, exercise_history,
+        )
+
+        # Active recovery suggestion
+        if readiness_status == "red":
+            suggestion = (
+                "Light walking or stretching. Focus on recovery -- "
+                "your HRV suggests your body needs rest."
+            )
+        else:
+            suggestion = "Active recovery: 20-30 min light cardio or mobility work."
+
+        return SessionPlan(
+            is_rest_day=True,
+            session_key=None,
+            session_name=None,
+            readiness_status=readiness_status,
+            is_deload_suggested=False,
+            targets=(),
+            deload_targets=(),
+            tomorrow_session_key=tomorrow_key,
+            tomorrow_session_name=tomorrow_name,
+            tomorrow_targets=tomorrow_targets,
+            rest_day_suggestion=suggestion,
+            reasoning=rest_reason,
+        )
+
+    # --- Workout day ---
+    days_since = (today - last_session_date).days if last_session_date is not None else None
+    days_str = f"{days_since} days since last session." if days_since is not None else "No previous sessions recorded."
+
+    lookup_key = _session_key_lookup(today_key, sessions)
+    today_exercises = sessions[lookup_key]["exercises"]
+
+    # Compute normal targets
+    targets = compute_overload_targets(
+        today_exercises, exercise_last_sets, exercise_history,
+    )
+
+    # Deload targets for red readiness
+    is_deload = readiness_status == "red"
+    deload_targets: tuple[ExerciseTarget, ...] = ()
+    if is_deload:
+        deload_targets = compute_overload_targets(
+            today_exercises, exercise_last_sets, exercise_history,
+            deload_pct=0.70,
+        )
+
+    reasoning = f"Workout day: Session {today_key} ({today_name}). {days_str}"
+    if is_deload:
+        reasoning += " Red readiness -- deload option available (~70% of normal targets)."
+
+    return SessionPlan(
+        is_rest_day=False,
+        session_key=today_key,
+        session_name=today_name,
+        readiness_status=readiness_status,
+        is_deload_suggested=is_deload,
+        targets=targets,
+        deload_targets=deload_targets,
+        reasoning=reasoning,
+    )
+
+
+def _session_key_lookup(str_key: str, sessions: dict):
+    """Convert string key back to the actual dict key type (handles int keys in YAML)."""
+    if str_key in sessions:
+        return str_key
+    # YAML may parse "1" as int 1
+    try:
+        int_key = int(str_key)
+        if int_key in sessions:
+            return int_key
+    except (ValueError, TypeError):
+        pass
+    return str_key
+
+
+def _parse_min_reps(rep_range: str) -> int:
+    """Parse the minimum reps from a rep range string like '5-8'."""
+    try:
+        return int(rep_range.split("-")[0])
+    except (ValueError, IndexError):
+        return 5  # sensible default
+
+
+def compute_overload_targets(
+    session_exercises: list[dict],  # from config.SESSIONS[key]["exercises"]
+    exercise_last_sets: dict | None,  # {exercise_name: [{"weight_kg": float, "reps": int, ...}]}
+    exercise_history: dict | None,  # {exercise_name: [{"best_weight_kg": float, "best_reps": int, "volume": float}]}
+    deload_pct: float = 1.0,  # 1.0 = normal, 0.70 = deload
+) -> tuple[ExerciseTarget, ...]:
+    """Compute progressive overload targets for each exercise in a session.
+
+    Per-exercise logic:
+    1. Get last performance (best working set by weight*reps product)
+    2. Get progression increment from config (progression_lbs or 0 for string progression)
+    3. Detect stalls (3 consecutive sessions at same or lower weight)
+    4. Compute target: normal progression, repeat on failure, or auto-deload on stall
+    5. Apply deload_pct for red readiness days
+
+    Returns tuple of ExerciseTarget frozen dataclasses.
+    """
+    if exercise_last_sets is None:
+        exercise_last_sets = {}
+    if exercise_history is None:
+        exercise_history = {}
+
+    targets: list[ExerciseTarget] = []
+
+    for ex in session_exercises:
+        name = ex["name"]
+        sets = ex["sets"]
+        rep_range = ex["rep_range"]
+        min_reps = _parse_min_reps(rep_range)
+
+        # Get progression increment (0 for bodyweight/string-based progression)
+        increment_lbs = ex.get("progression_lbs", 0)
+        if not isinstance(increment_lbs, (int, float)):
+            increment_lbs = 0
+        increment_kg = increment_lbs / 2.20462
+
+        # --- Get last performance ---
+        last_sets_raw = exercise_last_sets.get(name, [])
+        last_weight_kg = None
+        last_reps = None
+
+        if last_sets_raw:
+            # Find best working set: highest (weight_kg * reps) product
+            best_vol = -1
+            for s in last_sets_raw:
+                w = s.get("weight_kg") if isinstance(s, dict) else getattr(s, "weight_kg", None)
+                r = s.get("reps") if isinstance(s, dict) else getattr(s, "reps", None)
+                if w is not None and r is not None and w * r > best_vol:
+                    best_vol = w * r
+                    last_weight_kg = w
+                    last_reps = r
+
+        last_weight_lbs = round(last_weight_kg * 2.20462, 1) if last_weight_kg is not None else None
+
+        # --- Stall detection ---
+        history = exercise_history.get(name, [])
+        stall_count = 0
+        stalled = False
+
+        if len(history) >= 3 and last_weight_kg is not None:
+            # Check if last 3 attempts all have same or lower best_weight_kg
+            # History is most-recent-first
+            recent_3 = history[:3]
+            ref_weight = recent_3[-1].get("best_weight_kg", 0) if isinstance(recent_3[-1], dict) else 0
+            all_same_or_lower = all(
+                (h.get("best_weight_kg", 0) if isinstance(h, dict) else 0) <= ref_weight
+                for h in recent_3
+            )
+            if all_same_or_lower and ref_weight > 0:
+                stalled = True
+                stall_count = 3
+        elif len(history) >= 2 and last_weight_kg is not None:
+            # Count consecutive sessions without progress toward stall
+            ref_weight = history[-1].get("best_weight_kg", 0) if isinstance(history[-1], dict) else 0
+            for h in history:
+                hw = h.get("best_weight_kg", 0) if isinstance(h, dict) else 0
+                if hw <= ref_weight and ref_weight > 0:
+                    stall_count += 1
+                else:
+                    break
+            stall_count = min(stall_count, 2)  # cap at 2 since not 3+ yet
+
+        # --- Compute target ---
+        auto_deloaded = False
+        target_weight_kg = None
+        reasoning = ""
+
+        if last_weight_kg is None or increment_lbs == 0:
+            # No previous data or bodyweight/string progression
+            target_weight_kg = None
+            if increment_lbs == 0:
+                prog_str = ex.get("progression", "+1 rep")
+                reasoning = f"{name}: {prog_str} (no weight-based progression)"
+            else:
+                reasoning = f"{name}: First session -- establish baseline"
+        elif stalled:
+            # Auto-deload: 10% weight drop
+            auto_deloaded = True
+            target_weight_kg = round(last_weight_kg * 0.90, 1)
+            target_lbs = round(target_weight_kg * 2.20462, 1)
+            reasoning = (
+                f"{name}: Stalled 3 sessions -- deload to "
+                f"{target_lbs}lb and rebuild"
+            )
+        elif stall_count > 0:
+            # Failed last time: repeat same target
+            target_weight_kg = last_weight_kg
+            reasoning = (
+                f"{name}: Repeat target -- failed to hit last session "
+                f"({stall_count}/3 toward deload)"
+            )
+        else:
+            # Normal progression
+            target_weight_kg = round(last_weight_kg + increment_kg, 1)
+            target_lbs = round(target_weight_kg * 2.20462, 1)
+            reasoning = (
+                f"{name}: last {last_weight_lbs}lb x {last_reps} "
+                f"-> target {target_lbs}lb x {min_reps}-{rep_range.split('-')[-1] if '-' in rep_range else min_reps}"
+            )
+
+        # Apply deload percentage
+        if target_weight_kg is not None:
+            effective_weight_kg = round(target_weight_kg * deload_pct, 1)
+        else:
+            effective_weight_kg = None
+
+        target_weight_lbs = round(effective_weight_kg * 2.20462, 1) if effective_weight_kg is not None else None
+
+        # Deload weight (70% of target for red days reference)
+        if target_weight_kg is not None:
+            deload_weight_kg = round(target_weight_kg * 0.70, 1)
+            deload_weight_lbs = round(deload_weight_kg * 2.20462, 1)
+        else:
+            deload_weight_kg = None
+            deload_weight_lbs = None
+
+        targets.append(ExerciseTarget(
+            exercise_name=name,
+            sets=sets,
+            rep_range=rep_range,
+            last_weight_kg=last_weight_kg,
+            last_weight_lbs=last_weight_lbs,
+            last_reps=last_reps,
+            target_weight_kg=effective_weight_kg,
+            target_weight_lbs=target_weight_lbs,
+            target_reps=rep_range,
+            increment_lbs=increment_lbs,
+            stalled=stalled,
+            stall_count=stall_count,
+            auto_deloaded=auto_deloaded,
+            deload_weight_kg=deload_weight_kg,
+            deload_weight_lbs=deload_weight_lbs,
+            reasoning=reasoning,
+        ))
+
+    return tuple(targets)
 
 
 # ---------------------------------------------------------------------------
