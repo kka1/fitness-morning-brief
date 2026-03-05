@@ -111,12 +111,12 @@ Plans:
   3. Engine correctly identifies whether today is a workout day (A, B, or C) or rest day based on workout history and rotation
   4. For workout days, engine outputs per-exercise targets: last performance + overload increment (compound +5lb, isolation +2.5lb or +1 rep)
   5. For rest days, engine outputs active recovery suggestion and tomorrow's session preview with targets
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 06-01: HRV readiness scoring with 14-day baseline and cold start
-- [ ] 06-02: A/B/C session rotation tracker
-- [ ] 06-03: Progressive overload calculator
+- [ ] 06-01-PLAN.md — HRV readiness scoring with 14-day baseline, sleep modifier, cold start, and ReadinessResult dataclass
+- [ ] 06-02-PLAN.md — WorkoutStore query extensions for exercise history and session info
+- [ ] 06-03-PLAN.md — Session rotation tracker, progressive overload calculator, and stall detection
 
 ### Phase 7: AI Brief Generation
 **Goal**: All data flows into a structured Claude prompt that produces a 4-section morning brief grounded in the user's actual numbers
