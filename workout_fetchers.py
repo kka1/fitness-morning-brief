@@ -1,13 +1,18 @@
-"""Hevy API client for fetching and syncing workout history.
+"""Workout data fetchers: Hevy API client and Strong CSV parser.
 
-Fetches workouts from the Hevy API with pagination, converts to
-WorkoutSession/ExerciseSet dataclasses, and syncs to WorkoutStore (SQLite).
-Supports incremental sync with a 7-day re-fetch window for edit detection.
+Fetches workouts from the Hevy API with pagination, or parses a Strong app
+CSV export as fallback.  Converts to WorkoutSession/ExerciseSet dataclasses
+and syncs to WorkoutStore (SQLite).
+
+Fallback chain (sync_workouts): Hevy API -> Strong CSV -> cached SQLite.
 """
 
 from __future__ import annotations
 
+import csv
+import os
 import time
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
 import requests
