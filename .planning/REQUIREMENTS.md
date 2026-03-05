@@ -114,9 +114,9 @@
 | DATA-01d | Phase 2 | Pending |
 | DATA-01e | Phase 2 | Pending |
 | DATA-02 | Phase 3 | Complete |
-| DATA-03 | Phase 4 | Pending |
-| DATA-04 | Phase 4 | Pending |
-| DATA-05 | Phase 4 | Pending |
+| DATA-03 | Phase 4 | Complete |
+| DATA-04 | Phase 4 | Complete |
+| DATA-05 | Phase 4 | Complete |
 | COACH-01 | Phase 6 | Pending |
 | COACH-02 | Phase 6 | Pending |
 | COACH-03 | Phase 6 | Pending |

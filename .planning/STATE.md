@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phases 1, 2 (incl. gap closure), 3, 4 complete. Ready for Phase 5+ (Coaching Engine, Pipeline).
+**Current focus:** Phases 1, 2 (incl. gap closure), 3, 4 complete. Next: Phase 5 (Body Composition Analysis).
 
 ## Current Position
 
 Phase: 4 of 9 (Workout Data Integration)
 Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-03-05 -- Completed 02-03-PLAN.md (gap closure)
+Status: Phase complete — verified (14/14 must-haves)
+Last activity: 2026-03-05 -- Phase 4 execution complete
 
 Progress: [█████░░░░░] 50%
 
@@ -81,5 +81,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 02-03-PLAN.md (gap closure). BiometricData now has full field set (14 new fields) and 6 new fetchers. Phase 2 gap closure in progress (02-04 remaining).
+Stopped at: Phase 4 (Workout Data Integration) complete and verified. WorkoutStore + Hevy API + Strong CSV fallback chain all working. Next: Phase 5 (Body Composition Analysis).
 Resume file: None

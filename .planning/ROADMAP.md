@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation & API Validation** - Project scaffolding, config structure, and live verification that Fitbit Web API works
 - [x] **Phase 2: Fitbit Integration** - Pull sleep stages, HRV, heart data, SpO2, breathing rate, skin temp, VO2 Max from Fitbit Web API
 - [x] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
-- [ ] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
+- [x] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
 - [ ] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
 - [ ] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
 - [ ] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
@@ -84,9 +84,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — SQLite schema, WorkoutStore data access layer with ExerciseSet/WorkoutSession dataclasses
-- [ ] 04-02-PLAN.md — Hevy API client with pagination, incremental sync, and edit detection
-- [ ] 04-03-PLAN.md — Strong CSV parser (fallback) and unified sync_workouts() fallback chain
+- [x] 04-01-PLAN.md — SQLite schema, WorkoutStore data access layer with ExerciseSet/WorkoutSession dataclasses
+- [x] 04-02-PLAN.md — Hevy API client with pagination, incremental sync, and edit detection
+- [x] 04-03-PLAN.md — Strong CSV parser (fallback) and unified sync_workouts() fallback chain
 
 ### Phase 5: Body Composition Analysis
 **Goal**: Pipeline computes meaningful body composition trends from stored Withings data
@@ -176,7 +176,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 1. Foundation & API Validation | 2/2 | Complete | 2026-03-04 |
 | 2. Google Fit Integration | 2/2 | Complete | 2026-03-05 |
 | 3. Withings Integration | 2/2 | Complete | 2026-03-04 |
-| 4. Workout Data Integration | 0/3 | Not started | - |
+| 4. Workout Data Integration | 3/3 | Complete | 2026-03-05 |
 | 5. Body Composition Analysis | 0/1 | Not started | - |
 | 6. Readiness & Coaching Engine | 0/3 | Not started | - |
 | 7. AI Brief Generation | 0/2 | Not started | - |
