@@ -80,12 +80,12 @@ Plans:
   2. If Hevy is unavailable, fetcher falls back to parsing the latest Strong CSV from Google Drive and extracts the same data
   3. Fetched sessions are stored in SQLite and survive across pipeline runs
   4. Querying SQLite returns all-time per-exercise PRs (heaviest weight x reps)
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 04-01: SQLite schema and data access layer
-- [ ] 04-02: Hevy API integration
-- [ ] 04-03: Strong CSV parser and Google Drive polling (fallback)
+- [ ] 04-01-PLAN.md — SQLite schema, WorkoutStore data access layer with ExerciseSet/WorkoutSession dataclasses
+- [ ] 04-02-PLAN.md — Hevy API client with pagination, incremental sync, and edit detection
+- [ ] 04-03-PLAN.md — Strong CSV parser (fallback) and unified sync_workouts() fallback chain
 
 ### Phase 5: Body Composition Analysis
 **Goal**: Pipeline computes meaningful body composition trends from stored Withings data
