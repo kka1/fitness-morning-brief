@@ -970,3 +970,156 @@ if __name__ == "__main__":
         print("Frozen: OK")
 
     print("\nAll readiness tests passed")
+
+    # -----------------------------------------------------------------------
+    # Coaching engine smoke tests
+    # -----------------------------------------------------------------------
+    from datetime import date as _date
+
+    # Test progressive overload with config exercises
+    exercises = config.SESSIONS[sorted(config.SESSIONS.keys(), key=str)[0]]["exercises"]
+    # Pick exercises that have progression_lbs (skip bodyweight ones)
+    weight_exercises = [e for e in exercises if e.get("progression_lbs", 0) > 0]
+
+    # Build sample last_sets for those exercises
+    last_sets: dict[str, list[dict]] = {}
+    for ex in weight_exercises[:2]:
+        last_sets[ex["name"]] = [{"weight_kg": 81.6, "reps": 5, "set_type": "normal"}]
+
+    targets = compute_overload_targets(weight_exercises[:2], last_sets, None)
+    print(f"\nOverload targets ({len(targets)}):")
+    for t in targets:
+        print(f"  {t.reasoning}")
+    assert len(targets) == 2
+    assert targets[0].target_weight_lbs is not None, "Should have computed target"
+
+    # Test with no previous data
+    no_data_targets = compute_overload_targets(weight_exercises[:1], {}, None)
+    assert no_data_targets[0].target_weight_kg is None, "No data should produce no target"
+    assert "baseline" in no_data_targets[0].reasoning.lower() or "first" in no_data_targets[0].reasoning.lower()
+    print(f"  No data: {no_data_targets[0].reasoning}")
+
+    # Test stall detection (3 consecutive sessions at same weight)
+    stall_history = {
+        weight_exercises[0]["name"]: [
+            {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
+            {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
+            {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
+        ]
+    }
+    stall_targets = compute_overload_targets(
+        weight_exercises[:1], last_sets, stall_history,
+    )
+    print(f"  Stall: {stall_targets[0].reasoning}")
+    assert stall_targets[0].stalled, "Should detect stall"
+    assert stall_targets[0].auto_deloaded, "Should auto-deload"
+    assert stall_targets[0].target_weight_kg is not None
+    assert stall_targets[0].target_weight_kg < 81.6, "Deloaded weight should be less than last"
+
+    # Test bodyweight / string progression exercise
+    bw_exercises = [e for e in exercises if e.get("progression_lbs", 0) == 0 and "progression" in e]
+    if bw_exercises:
+        bw_targets = compute_overload_targets(bw_exercises[:1], {}, None)
+        print(f"  BW: {bw_targets[0].reasoning}")
+        assert bw_targets[0].increment_lbs == 0
+
+    # Test _match_session_key
+    first_key = str(sorted(config.SESSIONS.keys(), key=str)[0])
+    first_name = config.SESSIONS[sorted(config.SESSIONS.keys(), key=str)[0]]["name"]
+    matched = _match_session_key(first_name, config.SESSIONS)
+    assert matched == first_key, f"Expected '{first_key}', got '{matched}'"
+    print(f"\n  Title match: '{first_name}' -> key '{matched}'")
+
+    # Substring match
+    matched2 = _match_session_key(first_name + " (updated)", config.SESSIONS)
+    assert matched2 == first_key, f"Substring match failed: got '{matched2}'"
+    print(f"  Substring: '{first_name} (updated)' -> key '{matched2}'")
+
+    # No match
+    assert _match_session_key("Random Workout", config.SESSIONS) is None
+    print("  No match: 'Random Workout' -> None")
+
+    # Test determine_today_plan - workout day (2 days ago)
+    plan = determine_today_plan(
+        last_session_title=first_name,
+        last_session_date=_date.today() - timedelta(days=2),
+        sessions=config.SESSIONS,
+        readiness_status="green",
+        exercise_last_sets=last_sets,
+    )
+    print(f"\nToday's plan: {'rest' if plan.is_rest_day else plan.session_key}")
+    print(f"  Reasoning: {plan.reasoning}")
+    assert not plan.is_rest_day
+    # Should rotate to next session
+    expected_next = _rotate_session_key(first_key, config.SESSIONS)
+    assert plan.session_key == expected_next, f"Expected '{expected_next}', got '{plan.session_key}'"
+
+    # Test rest day (trained yesterday)
+    plan2 = determine_today_plan(
+        last_session_title=first_name,
+        last_session_date=_date.today() - timedelta(days=1),
+        sessions=config.SESSIONS,
+        readiness_status="yellow",
+    )
+    print(f"\nYesterday plan: {'rest' if plan2.is_rest_day else plan2.session_key}")
+    print(f"  Reasoning: {plan2.reasoning}")
+    assert plan2.is_rest_day
+    assert plan2.tomorrow_session_key is not None
+    assert plan2.rest_day_suggestion != ""
+
+    # Test rest day (trained today)
+    plan2b = determine_today_plan(
+        last_session_title=first_name,
+        last_session_date=_date.today(),
+        sessions=config.SESSIONS,
+        readiness_status="green",
+    )
+    assert plan2b.is_rest_day
+    assert "already trained today" in plan2b.reasoning
+    print(f"  Trained today: {plan2b.reasoning}")
+
+    # Test red readiness deload
+    plan3 = determine_today_plan(
+        last_session_title=first_name,
+        last_session_date=_date.today() - timedelta(days=3),
+        sessions=config.SESSIONS,
+        readiness_status="red",
+        exercise_last_sets=last_sets,
+    )
+    print(f"\nRed plan: deload={plan3.is_deload_suggested}, deload_targets={len(plan3.deload_targets)}")
+    print(f"  Reasoning: {plan3.reasoning}")
+    assert plan3.is_deload_suggested
+    assert len(plan3.deload_targets) > 0
+    # Verify deload targets are ~70% of normal
+    if plan3.targets and plan3.deload_targets:
+        for nt, dt in zip(plan3.targets, plan3.deload_targets):
+            if nt.target_weight_kg is not None and dt.target_weight_kg is not None:
+                ratio = dt.target_weight_kg / nt.target_weight_kg
+                assert 0.65 <= ratio <= 0.75, f"Deload ratio {ratio} not ~70%"
+        print("  Deload targets verified at ~70% of normal")
+
+    # Test no history (first workout ever)
+    plan4 = determine_today_plan(
+        last_session_title=None,
+        last_session_date=None,
+        sessions=config.SESSIONS,
+        readiness_status="green",
+    )
+    assert not plan4.is_rest_day
+    assert plan4.session_key == first_key, f"No history should start at first session"
+    print(f"\nFirst ever: session={plan4.session_key}, rest={plan4.is_rest_day}")
+
+    # Test frozen dataclasses
+    try:
+        plan.is_rest_day = True  # type: ignore[misc]
+        assert False, "SessionPlan should be frozen"
+    except AttributeError:
+        print("SessionPlan frozen: OK")
+
+    try:
+        targets[0].stalled = True  # type: ignore[misc]
+        assert False, "ExerciseTarget should be frozen"
+    except AttributeError:
+        print("ExerciseTarget frozen: OK")
+
+    print("\nAll coaching engine tests passed")
