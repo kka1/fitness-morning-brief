@@ -41,52 +41,127 @@ class ReadinessResult:
     reasoning: str                   # human-readable explanation
 
 
-def compute_readiness(hrv_today: float | None, hrv_history: list[float]) -> dict:
-    """Score today's readiness based on HRV vs 7-day rolling average.
+def compute_readiness(
+    hrv_today: float | None,
+    hrv_history: list[float],
+    sleep_hours: float | None = None,
+    sleep_efficiency: int | None = None,
+) -> ReadinessResult:
+    """Score today's readiness based on HRV vs 14-day baseline with sleep modifier.
 
-    Returns dict with status, hrv_today, hrv_avg, ratio, and note.
+    Three branches:
+    1. No HRV data -> yellow default
+    2. Cold start (<14 days history) -> yellow with caveat
+    3. Full scoring -> HRV ratio verdict + sleep downgrade modifier
+
+    Returns ReadinessResult frozen dataclass with full reasoning chain.
     """
-    result = {
-        "status": "yellow",
-        "hrv_today": hrv_today,
-        "hrv_avg": None,
-        "ratio": None,
-        "note": "",
-    }
+    baseline_days = config.HRV_BASELINE_DAYS
 
+    # --- Branch 1: No HRV data ---
     if hrv_today is None:
-        result["note"] = "No HRV data — defaulting to yellow"
-        return result
-
-    # Need enough history for a meaningful baseline
-    if len(hrv_history) < config.HRV_BASELINE_DAYS:
-        result["note"] = (
-            f"Building baseline ({len(hrv_history)}/{config.HRV_BASELINE_DAYS} days) "
-            "— defaulting to yellow"
+        return ReadinessResult(
+            status=ReadinessStatus.YELLOW,
+            hrv_today=None,
+            hrv_baseline=None,
+            hrv_ratio=None,
+            base_status=ReadinessStatus.YELLOW,
+            sleep_modifier_applied=False,
+            sleep_hours=sleep_hours,
+            sleep_efficiency=sleep_efficiency,
+            cold_start=False,
+            cold_start_days=len(hrv_history),
+            baseline_days_needed=baseline_days,
+            reasoning="No HRV data available -- defaulting to yellow (train as planned)",
         )
-        return result
 
-    # Use last 7 readings for rolling average
-    recent = hrv_history[-7:]
-    hrv_avg = sum(recent) / len(recent)
-    ratio = hrv_today / hrv_avg if hrv_avg > 0 else None
+    # --- Branch 2: Cold start ---
+    if len(hrv_history) < baseline_days:
+        return ReadinessResult(
+            status=ReadinessStatus.YELLOW,
+            hrv_today=hrv_today,
+            hrv_baseline=None,
+            hrv_ratio=None,
+            base_status=ReadinessStatus.YELLOW,
+            sleep_modifier_applied=False,
+            sleep_hours=sleep_hours,
+            sleep_efficiency=sleep_efficiency,
+            cold_start=True,
+            cold_start_days=len(hrv_history),
+            baseline_days_needed=baseline_days,
+            reasoning=(
+                f"Building your baseline (day {len(hrv_history)}/{baseline_days}). "
+                f"Today's HRV: {hrv_today:.0f}ms. Defaulting to yellow."
+            ),
+        )
 
-    result["hrv_avg"] = round(hrv_avg, 1)
-    result["ratio"] = round(ratio, 3) if ratio is not None else None
+    # --- Branch 3: Full scoring ---
+    # 14-day rolling average (fixes previous 7-day bug)
+    recent = hrv_history[-baseline_days:]
+    hrv_baseline = mean(recent)
+    hrv_ratio = hrv_today / hrv_baseline if hrv_baseline > 0 else None
 
+    # HRV-only verdict
     thresholds = config.HRV_THRESHOLDS
-
-    if ratio is not None and ratio > thresholds["green"]:
-        result["status"] = "green"
-        result["note"] = "Push hard"
-    elif ratio is not None and ratio >= thresholds["yellow_low"]:
-        result["status"] = "yellow"
-        result["note"] = "Train as planned"
+    if hrv_ratio is not None and hrv_ratio > thresholds["green"]:
+        base_status = ReadinessStatus.GREEN
+    elif hrv_ratio is not None and hrv_ratio >= thresholds["yellow_low"]:
+        base_status = ReadinessStatus.YELLOW
     else:
-        result["status"] = "red"
-        result["note"] = "Deload or rest"
+        base_status = ReadinessStatus.RED
 
-    return result
+    # Sleep modifier: can only downgrade, never upgrade
+    sleep_thresholds = config.SLEEP_THRESHOLDS
+    poor_sleep_reasons: list[str] = []
+    if sleep_hours is not None and sleep_hours < sleep_thresholds["min_hours"]:
+        poor_sleep_reasons.append(f"only {sleep_hours:.1f}h sleep")
+    if sleep_efficiency is not None and sleep_efficiency < sleep_thresholds["min_efficiency_pct"]:
+        poor_sleep_reasons.append(f"{sleep_efficiency}% sleep efficiency")
+
+    sleep_modifier_applied = len(poor_sleep_reasons) > 0
+    if sleep_modifier_applied:
+        # Downgrade one level: green->yellow, yellow->red, red stays red
+        downgrade_map = {
+            ReadinessStatus.GREEN: ReadinessStatus.YELLOW,
+            ReadinessStatus.YELLOW: ReadinessStatus.RED,
+            ReadinessStatus.RED: ReadinessStatus.RED,
+        }
+        final_status = downgrade_map[base_status]
+    else:
+        final_status = base_status
+
+    # Build reasoning string
+    pct_diff = abs(hrv_ratio - 1.0) * 100 if hrv_ratio is not None else 0
+    direction = "above" if (hrv_ratio is not None and hrv_ratio >= 1.0) else "below"
+    reasoning = (
+        f"HRV {hrv_today:.0f}ms is {pct_diff:.0f}% {direction} your "
+        f"14-day average of {hrv_baseline:.0f}ms"
+    )
+
+    if sleep_modifier_applied:
+        reasoning += f", but downgraded due to {' and '.join(poor_sleep_reasons)}"
+    else:
+        verdict_text = {
+            ReadinessStatus.GREEN: "push hard today",
+            ReadinessStatus.YELLOW: "train as planned",
+            ReadinessStatus.RED: "consider deload or rest",
+        }
+        reasoning += f" -- {verdict_text[final_status]}"
+
+    return ReadinessResult(
+        status=final_status,
+        hrv_today=hrv_today,
+        hrv_baseline=round(hrv_baseline, 1),
+        hrv_ratio=round(hrv_ratio, 3) if hrv_ratio is not None else None,
+        base_status=base_status,
+        sleep_modifier_applied=sleep_modifier_applied,
+        sleep_hours=sleep_hours,
+        sleep_efficiency=sleep_efficiency,
+        cold_start=False,
+        cold_start_days=len(hrv_history),
+        baseline_days_needed=baseline_days,
+        reasoning=reasoning,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +466,7 @@ def _val(v, unit: str = "") -> str:
 
 def build_user_prompt(
     bio,  # BiometricData or similar object
-    readiness: dict,
+    readiness: "ReadinessResult | dict",
     sessions_history: str | None,
     prs: dict,
     next_session: dict | None,
@@ -402,14 +477,22 @@ def build_user_prompt(
     today = date.today().strftime("%A, %B %d, %Y")
 
     # Weight conversion
-    weight_kg = bio.hrv_rmssd  # placeholder — we'll use actual weight fields when available
     weight_kg = getattr(bio, "weight_kg", None)
     weight_lbs = round(weight_kg * 2.20462, 1) if weight_kg is not None else None
     fat_pct = getattr(bio, "fat_pct", None)
     muscle_kg = getattr(bio, "muscle_kg", None)
     avg_weight = getattr(bio, "avg_weight", None)
 
-    hrv_status = readiness["status"]
+    # Support both ReadinessResult dataclass and legacy dict
+    if isinstance(readiness, ReadinessResult):
+        hrv_status = readiness.status.value
+        hrv_today = readiness.hrv_today
+        hrv_avg = readiness.hrv_baseline
+    else:
+        hrv_status = readiness["status"]
+        hrv_today = readiness["hrv_today"]
+        hrv_avg = readiness.get("hrv_avg")
+
     days_str = _val(days_since_last) if days_since_last is not None else "unknown"
 
     sessions_text = sessions_history or "No workout history available yet"
@@ -425,7 +508,7 @@ PROFILE
 - Training experience: {p.get('training_experience', 'N/A')}
 
 BIOMETRICS
-- HRV: {_val(readiness['hrv_today'], 'ms')} (7-day avg: {_val(readiness['hrv_avg'], 'ms')}) -> {hrv_status}
+- HRV: {_val(hrv_today, 'ms')} (14-day avg: {_val(hrv_avg, 'ms')}) -> {hrv_status}
 - Resting HR: {_val(getattr(bio, 'resting_hr', None), ' bpm')}
 - Sleep: {_val(getattr(bio, 'sleep_hours', None), 'h')}, efficiency {_val(getattr(bio, 'sleep_efficiency', None), '%')}
 - Weight: {_val(weight_kg, 'kg')} ({_val(weight_lbs, 'lb')}), 7-day avg: {_val(avg_weight)}
@@ -459,3 +542,55 @@ def call_claude(system_prompt: str, user_prompt: str) -> str:
     )
 
     return message.content[0].text
+
+
+# ---------------------------------------------------------------------------
+# Smoke tests
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    # Quick smoke test for readiness scoring
+
+    # Full scoring — green
+    r = compute_readiness(62.0, [54.0] * 14, sleep_hours=7.5, sleep_efficiency=85)
+    print(f"Full: {r.status.value} | {r.reasoning}")
+    assert r.status == ReadinessStatus.GREEN
+    assert not r.sleep_modifier_applied
+
+    # Cold start
+    r2 = compute_readiness(50.0, [48.0] * 5)
+    print(f"Cold: {r2.status.value} | {r2.reasoning}")
+    assert r2.cold_start
+    assert r2.status == ReadinessStatus.YELLOW
+
+    # Sleep downgrade (green -> yellow)
+    r3 = compute_readiness(62.0, [54.0] * 14, sleep_hours=5.0)
+    print(f"Sleep: {r3.status.value} | {r3.reasoning}")
+    assert r3.sleep_modifier_applied
+    assert r3.status == ReadinessStatus.YELLOW
+
+    # No HRV
+    r4 = compute_readiness(None, [])
+    print(f"NoHRV: {r4.status.value} | {r4.reasoning}")
+    assert r4.status == ReadinessStatus.YELLOW
+
+    # Sleep efficiency downgrade (yellow -> red)
+    r5 = compute_readiness(50.0, [54.0] * 14, sleep_efficiency=60)
+    print(f"Eff:  {r5.status.value} | {r5.reasoning}")
+    assert r5.sleep_modifier_applied
+    assert r5.status == ReadinessStatus.RED  # yellow (ratio ~0.93) -> red
+
+    # Red stays red even with poor sleep
+    r6 = compute_readiness(40.0, [54.0] * 14, sleep_hours=4.0)
+    print(f"RedS: {r6.status.value} | {r6.reasoning}")
+    assert r6.status == ReadinessStatus.RED
+    assert r6.base_status == ReadinessStatus.RED
+
+    # Frozen — should raise
+    try:
+        r.status = ReadinessStatus.RED  # type: ignore[misc]
+        assert False, "Should have raised FrozenInstanceError"
+    except AttributeError:
+        print("Frozen: OK")
+
+    print("\nAll readiness tests passed")
