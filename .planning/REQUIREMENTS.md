@@ -20,11 +20,11 @@
 
 ### Readiness & Coaching
 
-- [ ] **COACH-01**: Pipeline computes readiness score (green/yellow/red) using HRV (daily + deep sleep RMSSD), resting HR, sleep quality (efficiency, deep/REM minutes, wake count), SpO2, and skin temp deviation — compared against personal rolling baselines, with plain-English reasoning
-- [ ] **COACH-02**: Pipeline defaults to yellow readiness during 14-day cold start period with "building your baseline" note
-- [ ] **COACH-03**: Pipeline tracks A/B/C session rotation by deriving next session from workout history
-- [ ] **COACH-04**: Pipeline computes progressive overload targets per exercise (compound: +5lb, isolation: +2.5lb or +1 rep) based on last performance
-- [ ] **COACH-05**: On rest days, brief includes active recovery suggestion and tomorrow's session preview with targets
+- [x] **COACH-01**: Pipeline computes readiness score (green/yellow/red) using HRV (daily + deep sleep RMSSD), resting HR, sleep quality (efficiency, deep/REM minutes, wake count), SpO2, and skin temp deviation — compared against personal rolling baselines, with plain-English reasoning
+- [x] **COACH-02**: Pipeline defaults to yellow readiness during 14-day cold start period with "building your baseline" note
+- [x] **COACH-03**: Pipeline tracks A/B/C session rotation by deriving next session from workout history
+- [x] **COACH-04**: Pipeline computes progressive overload targets per exercise (compound: +5lb, isolation: +2.5lb or +1 rep) based on last performance
+- [x] **COACH-05**: On rest days, brief includes active recovery suggestion and tomorrow's session preview with targets
 
 ### Body Composition
 
@@ -117,11 +117,11 @@
 | DATA-03 | Phase 4 | Complete |
 | DATA-04 | Phase 4 | Complete |
 | DATA-05 | Phase 4 | Complete |
-| COACH-01 | Phase 6 | Pending |
-| COACH-02 | Phase 6 | Pending |
-| COACH-03 | Phase 6 | Pending |
-| COACH-04 | Phase 6 | Pending |
-| COACH-05 | Phase 6 | Pending |
+| COACH-01 | Phase 6 | Complete |
+| COACH-02 | Phase 6 | Complete |
+| COACH-03 | Phase 6 | Complete |
+| COACH-04 | Phase 6 | Complete |
+| COACH-05 | Phase 6 | Complete |
 | BODY-01 | Phase 5 | Complete |
 | BODY-02 | Phase 5 | Complete |
 | AI-01 | Phase 7 | Pending |

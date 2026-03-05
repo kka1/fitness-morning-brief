@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
 - [x] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
 - [x] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
-- [ ] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
+- [x] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
 - [ ] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [ ] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
 - [ ] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
@@ -114,9 +114,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — HRV readiness scoring with 14-day baseline, sleep modifier, cold start, and ReadinessResult dataclass
-- [ ] 06-02-PLAN.md — WorkoutStore query extensions for exercise history and session info
-- [ ] 06-03-PLAN.md — Session rotation tracker, progressive overload calculator, and stall detection
+- [x] 06-01-PLAN.md — HRV readiness scoring with 14-day baseline, sleep modifier, cold start, and ReadinessResult dataclass
+- [x] 06-02-PLAN.md — WorkoutStore query extensions for exercise history and session info
+- [x] 06-03-PLAN.md — Session rotation tracker, progressive overload calculator, and stall detection
 
 ### Phase 7: AI Brief Generation
 **Goal**: All data flows into a structured Claude prompt that produces a 4-section morning brief grounded in the user's actual numbers
@@ -178,7 +178,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 3. Withings Integration | 2/2 | Complete | 2026-03-04 |
 | 4. Workout Data Integration | 3/3 | Complete | 2026-03-05 |
 | 5. Body Composition Analysis | 1/1 | Complete | 2026-03-05 |
-| 6. Readiness & Coaching Engine | 0/3 | Not started | - |
+| 6. Readiness & Coaching Engine | 3/3 | Complete | 2026-03-05 |
 | 7. AI Brief Generation | 0/2 | Not started | - |
 | 8. Email Delivery & Operations | 0/3 | Not started | - |
 | 9. Graceful Degradation & End-to-End | 0/2 | Not started | - |
