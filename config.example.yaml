@@ -1,0 +1,108 @@
+# Fitness Morning Brief — User Configuration
+# Copy this file to config.yaml and customize for your training program.
+
+# Your profile (used in Claude's system prompt and coaching logic)
+user_profile:
+  age: 30
+  gender: "male"        # male / female / nonbinary
+  height_cm: 178        # height in centimeters
+  weight_unit: "lbs"    # lbs or kg — controls display in emails
+  training_experience: "intermediate"  # beginner / intermediate / advanced
+
+# Your training goal (used in Claude's system prompt)
+goal: "body recomposition"
+
+# Schedule
+training_days_per_week: 3
+schedule_time_utc: "13:00"  # 7 AM CST = 13:00 UTC
+
+# HRV readiness thresholds (as ratio of 7-day rolling average)
+hrv_thresholds:
+  green: 1.05    # >105% of avg → push hard
+  yellow_low: 0.85  # 85-105% → train as planned
+  red: 0.85      # <85% → deload or rest
+
+# HRV baseline
+hrv_baseline_days: 14  # days needed before readiness scoring activates
+
+# Sleep thresholds (used by readiness engine to downgrade on poor sleep)
+sleep_thresholds:
+  min_hours: 6.0          # below this = poor sleep
+  min_efficiency_pct: 75  # below this = poor sleep efficiency
+
+# Body comp alerts
+max_weekly_weight_loss_pct: 1.0  # flag if losing more than 1% body weight/week
+
+# Training program — define your sessions (A/B/C rotation)
+sessions:
+  A:
+    name: "Full Body A"
+    exercises:
+      - name: "Barbell Squat"
+        sets: 3
+        rep_range: "5-8"
+        progression_lbs: 5
+      - name: "Bench Press"
+        sets: 3
+        rep_range: "5-8"
+        progression_lbs: 5
+      - name: "Barbell Row"
+        sets: 3
+        rep_range: "8-10"
+        progression_lbs: 5
+      - name: "Overhead Press"
+        sets: 3
+        rep_range: "8-10"
+        progression_lbs: 2.5
+      - name: "Barbell Curl"
+        sets: 2
+        rep_range: "10-12"
+        progression_lbs: 2.5
+
+  B:
+    name: "Full Body B"
+    exercises:
+      - name: "Deadlift"
+        sets: 3
+        rep_range: "5-8"
+        progression_lbs: 5
+      - name: "Incline Dumbbell Press"
+        sets: 3
+        rep_range: "8-10"
+        progression_lbs: 5
+      - name: "Pull-up"
+        sets: 3
+        rep_range: "5-10"
+        progression_lbs: 2.5
+      - name: "Leg Press"
+        sets: 3
+        rep_range: "8-12"
+        progression_lbs: 10
+      - name: "Tricep Pushdown"
+        sets: 2
+        rep_range: "10-12"
+        progression_lbs: 2.5
+
+  C:
+    name: "Full Body C"
+    exercises:
+      - name: "Front Squat"
+        sets: 3
+        rep_range: "5-8"
+        progression_lbs: 5
+      - name: "Dumbbell Bench Press"
+        sets: 3
+        rep_range: "8-10"
+        progression_lbs: 5
+      - name: "Cable Row"
+        sets: 3
+        rep_range: "8-12"
+        progression_lbs: 5
+      - name: "Romanian Deadlift"
+        sets: 3
+        rep_range: "8-10"
+        progression_lbs: 5
+      - name: "Lateral Raise"
+        sets: 3
+        rep_range: "12-15"
+        progression_lbs: 2.5

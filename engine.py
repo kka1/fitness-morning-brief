@@ -14,6 +14,33 @@ import config
 # 1. Readiness scoring
 # ---------------------------------------------------------------------------
 
+
+class ReadinessStatus(str, Enum):
+    """Traffic-light readiness verdict."""
+
+    GREEN = "green"
+    YELLOW = "yellow"
+    RED = "red"
+
+
+@dataclass(frozen=True)
+class ReadinessResult:
+    """Immutable readiness assessment with full reasoning chain."""
+
+    status: ReadinessStatus          # final verdict after all modifiers
+    hrv_today: float | None
+    hrv_baseline: float | None       # 14-day rolling average
+    hrv_ratio: float | None          # today / baseline
+    base_status: ReadinessStatus     # HRV-only verdict before sleep modifier
+    sleep_modifier_applied: bool     # True if sleep downgraded the verdict
+    sleep_hours: float | None
+    sleep_efficiency: int | None
+    cold_start: bool                 # True if <14 days of HRV history
+    cold_start_days: int             # how many days of history we have
+    baseline_days_needed: int        # always 14 (from config)
+    reasoning: str                   # human-readable explanation
+
+
 def compute_readiness(hrv_today: float | None, hrv_history: list[float]) -> dict:
     """Score today's readiness based on HRV vs 7-day rolling average.
 

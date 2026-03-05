@@ -1,0 +1,118 @@
+"""Centralized config loading from .env and config.yaml."""
+
+import os
+import sys
+from pathlib import Path
+
+import yaml
+from dotenv import load_dotenv
+
+# ---------------------------------------------------------------------------
+# 1. Load .env
+# ---------------------------------------------------------------------------
+load_dotenv(Path(__file__).parent / ".env")
+
+# Required env vars — empty string treated as missing
+_REQUIRED_ENV = [
+    "ANTHROPIC_API_KEY",
+    "FITBIT_CLIENT_ID",
+    "WITHINGS_CLIENT_ID",
+    "WITHINGS_CLIENT_SECRET",
+    "EMAIL_ADDRESS",
+]
+
+_missing = [k for k in _REQUIRED_ENV if not os.environ.get(k)]
+if _missing:
+    print(
+        f"Missing required .env keys: {', '.join(_missing)}\n"
+        "Copy .env.example to .env and fill in your credentials.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+# Expose credentials as module-level constants
+ANTHROPIC_API_KEY: str = os.environ["ANTHROPIC_API_KEY"]
+FITBIT_CLIENT_ID: str = os.environ["FITBIT_CLIENT_ID"]
+FITBIT_CLIENT_SECRET: str = os.environ.get("FITBIT_CLIENT_SECRET", "")
+WITHINGS_CLIENT_ID: str = os.environ["WITHINGS_CLIENT_ID"]
+WITHINGS_CLIENT_SECRET: str = os.environ["WITHINGS_CLIENT_SECRET"]
+GOOGLE_CLIENT_ID: str = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+EMAIL_ADDRESS: str = os.environ["EMAIL_ADDRESS"]
+HEVY_API_KEY: str = os.environ.get("HEVY_API_KEY", "")
+GOOGLE_DRIVE_FOLDER_ID: str = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
+
+# ---------------------------------------------------------------------------
+# 2. Load config.yaml
+# ---------------------------------------------------------------------------
+_CONFIG_PATH = Path(__file__).parent / "config.yaml"
+
+if not _CONFIG_PATH.exists():
+    raise FileNotFoundError(
+        "config.yaml not found. Copy config.example.yaml to config.yaml and customize."
+    )
+
+with open(_CONFIG_PATH) as f:
+    _program = yaml.safe_load(f)
+
+# ---------------------------------------------------------------------------
+# 3. Validate config.yaml structure
+# ---------------------------------------------------------------------------
+
+def _validate_config(cfg: dict) -> None:
+    """Validate config.yaml has all required fields."""
+    # Top-level required keys
+    for key in ("sessions", "hrv_thresholds", "training_days_per_week"):
+        if key not in cfg:
+            raise ValueError(f"config.yaml missing required key: '{key}'")
+
+    # Sessions validation
+    sessions = cfg["sessions"]
+    if not isinstance(sessions, dict) or len(sessions) == 0:
+        raise ValueError("config.yaml 'sessions' must be a non-empty dict")
+
+    for session_key, session in sessions.items():
+        prefix = f"sessions.{session_key}"
+        if not isinstance(session.get("name"), str):
+            raise ValueError(f"{prefix} must have a 'name' (string)")
+        exercises = session.get("exercises")
+        if not isinstance(exercises, list) or len(exercises) == 0:
+            raise ValueError(f"{prefix} must have a non-empty 'exercises' list")
+        for i, ex in enumerate(exercises):
+            ex_prefix = f"{prefix}.exercises[{i}]"
+            if not isinstance(ex.get("name"), str):
+                raise ValueError(f"{ex_prefix} must have a 'name' (string)")
+            if not isinstance(ex.get("sets"), int):
+                raise ValueError(f"{ex_prefix} must have 'sets' (int)")
+            if not isinstance(ex.get("rep_range"), str):
+                raise ValueError(f"{ex_prefix} must have 'rep_range' (string)")
+            # progression_lbs OR progression (string) — at least one required
+            if "progression_lbs" not in ex and "progression" not in ex:
+                raise ValueError(
+                    f"{ex_prefix} must have 'progression_lbs' (number) or 'progression' (string)"
+                )
+
+    # HRV thresholds validation
+    hrv = cfg["hrv_thresholds"]
+    for key in ("green", "yellow_low", "red"):
+        if key not in hrv or not isinstance(hrv[key], (int, float)):
+            raise ValueError(f"hrv_thresholds.{key} must be a number")
+
+
+_validate_config(_program)
+
+# ---------------------------------------------------------------------------
+# 4. Expose derived constants
+# ---------------------------------------------------------------------------
+USER_PROFILE: dict = _program.get("user_profile", {})
+GOAL: str = _program.get("goal", "body recomposition")
+SESSIONS: dict = _program["sessions"]
+HRV_THRESHOLDS: dict = _program["hrv_thresholds"]
+TRAINING_DAYS_PER_WEEK: int = _program["training_days_per_week"]
+HRV_BASELINE_DAYS: int = _program.get("hrv_baseline_days", 14)
+SLEEP_THRESHOLDS: dict = _program.get("sleep_thresholds", {"min_hours": 6.0, "min_efficiency_pct": 75})
+MAX_WEEKLY_WEIGHT_LOSS_PCT: float = _program.get("max_weekly_weight_loss_pct", 1.0)
+STRONG_CSV_PATH: str = _program.get("strong_csv_path", "strong_export.csv")
+PRS: dict = _program.get("prs", {})
+
+FITBIT_TOKEN_FILE: Path = Path(__file__).parent / "token_store.json"
