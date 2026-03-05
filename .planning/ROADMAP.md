@@ -54,8 +54,8 @@ Plans:
 Plans:
 - [x] 02-01-PLAN.md — BiometricData dataclass, fetch_all_biometrics(), enhanced sleep with stages, expires_at fix
 - [x] 02-02-PLAN.md — Wire --fetch flag in main.py for CLI biometric output
-- [ ] 02-03-PLAN.md — [GAP] Extend BiometricData + extract deepRmssd/HR zones + add SpO2/BR/skin temp/AZM/VO2 Max/ECG fetchers
-- [ ] 02-04-PLAN.md — [GAP] Wire new fetchers into fetch_all_biometrics() + update --fetch output
+- [x] 02-03-PLAN.md — [GAP] Extend BiometricData + extract deepRmssd/HR zones + add SpO2/BR/skin temp/AZM/VO2 Max/ECG fetchers
+- [x] 02-04-PLAN.md — [GAP] Wire new fetchers into fetch_all_biometrics() + update --fetch output
 
 ### Phase 3: Withings Integration
 **Goal**: Pipeline reliably fetches weight, body fat %, and muscle mass from Withings with automatic token refresh
@@ -174,7 +174,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & API Validation | 2/2 | Complete | 2026-03-04 |
-| 2. Google Fit Integration | 2/2 | Complete | 2026-03-05 |
+| 2. Fitbit Integration | 4/4 | Complete | 2026-03-05 |
 | 3. Withings Integration | 2/2 | Complete | 2026-03-04 |
 | 4. Workout Data Integration | 3/3 | Complete | 2026-03-05 |
 | 5. Body Composition Analysis | 0/1 | Not started | - |

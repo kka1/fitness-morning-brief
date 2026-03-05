@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 Phase: 4 of 9 (Workout Data Integration)
 Plan: 3 of 3 in current phase
 Status: Phase complete — verified (14/14 must-haves)
-Last activity: 2026-03-05 -- Phase 4 execution complete
+Last activity: 2026-03-05 -- Completed 02-04 gap closure plan (Phase 2 now 4/4 complete)
 
 Progress: [█████░░░░░] 50%
 
@@ -28,12 +28,12 @@ Progress: [█████░░░░░] 50%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 2/2 | - | - |
-| 2 | 3/4 | - | - |
+| 2 | 4/4 | - | - |
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 02-02 ✓, 04-01 ✓, 04-02 ✓, 04-03 ✓, 02-03 ✓
+- Last 5 plans: 04-01 ✓, 04-02 ✓, 04-03 ✓, 02-03 ✓, 02-04 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -68,6 +68,9 @@ Recent decisions affecting current work:
 - [04-02]: Graceful degradation: API errors return collected data, empty key returns 0
 - [04-03]: Running counter for set_index instead of raw CSV Set Order (handles "F" failure sets)
 - [04-03]: Sources never mixed in single sync run; Hevy -> Strong CSV -> cached SQLite fallback
+- [02-04]: fetch_all_biometrics() wiring was already complete from 02-03 -- verified correct, no changes needed
+- [02-04]: Added 5 OAuth scopes to fitbit_setup.py to fix 403 errors on SpO2, breathing rate, skin temp, VO2 Max, ECG endpoints
+- [02-04]: Sleep stages remain None -- Pixel Watch API limitation, not a code bug; use sleep efficiency as proxy in readiness engine
 
 ### Pending Todos
 
@@ -81,5 +84,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Phase 4 (Workout Data Integration) complete and verified. WorkoutStore + Hevy API + Strong CSV fallback chain all working. Next: Phase 5 (Body Composition Analysis).
+Stopped at: Completed 02-04-PLAN.md -- Phase 2 gap closure done (4/4 plans complete). All Fitbit biometric fetchers wired, OAuth scopes fixed, end-to-end verified. Next: Phase 5 (Body Composition Analysis).
 Resume file: None

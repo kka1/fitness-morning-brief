@@ -107,12 +107,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DATA-01 | Phase 2 | Pending |
-| DATA-01a | Phase 2 | Pending |
-| DATA-01b | Phase 2 | Pending |
-| DATA-01c | Phase 2 | Pending |
-| DATA-01d | Phase 2 | Pending |
-| DATA-01e | Phase 2 | Pending |
+| DATA-01 | Phase 2 | Complete |
+| DATA-01a | Phase 2 | Complete |
+| DATA-01b | Phase 2 | Complete |
+| DATA-01c | Phase 2 | Complete |
+| DATA-01d | Phase 2 | Complete |
+| DATA-01e | Phase 2 | Complete |
 | DATA-02 | Phase 3 | Complete |
 | DATA-03 | Phase 4 | Complete |
 | DATA-04 | Phase 4 | Complete |
