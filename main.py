@@ -23,7 +23,7 @@ def main() -> None:
     parser.add_argument(
         "--sync-workouts",
         action="store_true",
-        help="Sync workout data from Hevy API to local SQLite DB and print summary",
+        help="Sync workout data (Hevy -> Strong CSV -> cached) and print summary",
     )
     args = parser.parse_args()
 
@@ -98,16 +98,25 @@ def main() -> None:
         return
 
     if args.sync_workouts:
-        from workout_fetchers import sync_hevy_workouts
+        from workout_fetchers import sync_workouts
         from workout_store import WorkoutStore
 
         store = WorkoutStore("workout_data.db")
         try:
-            count = sync_hevy_workouts(store)
-            total = store.get_workout_count()
-            print(f"\nTotal workouts in DB: {total}")
+            result = sync_workouts(store)
+            source = result["source"]
+            count = result["count"]
+            cached = result["cached_count"]
 
-            if total > 0:
+            print(f"\n--- Sync Result ---")
+            print(f"Source used: {source}")
+            if source == "cached":
+                print(f"No live data fetched; using {cached} cached workouts")
+            else:
+                print(f"Synced {count} workouts from {source}")
+            print(f"Total workouts in DB: {cached}")
+
+            if cached > 0:
                 sessions = store.get_last_sessions(3)
                 if sessions:
                     print(f"\nLast {len(sessions)} sessions:")

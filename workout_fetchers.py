@@ -305,17 +305,27 @@ def parse_strong_csv(csv_path: str | None = None) -> list[WorkoutSession]:
                     "title": row[col["Workout Name"]].strip(),
                     "duration_seconds": _to_optional_int(row[col["Duration (sec)"]]),
                     "sets": [],
+                    "exercise_counters": {},  # track per-exercise set count
                 }
 
             # Parse exercise set
+            exercise_name = row[col["Exercise Name"]].strip()
             weight_kg = _to_optional_float(row[col["Weight (kg)"]])
             # Treat 0.0 weight as None (bodyweight exercises in Strong export 0)
             if weight_kg is not None and weight_kg == 0.0:
                 weight_kg = None
 
+            # Use running counter per exercise to guarantee unique set_index.
+            # Strong CSV has non-numeric set orders like "F" (failure sets)
+            # which can cause duplicates with the raw Set Order value.
+            counters = workouts[key]["exercise_counters"]
+            if exercise_name not in counters:
+                counters[exercise_name] = 0
+            counters[exercise_name] += 1
+
             exercise_set = ExerciseSet(
-                exercise_name=row[col["Exercise Name"]].strip(),
-                set_index=_to_optional_int(set_order) or 0,
+                exercise_name=exercise_name,
+                set_index=counters[exercise_name],
                 weight_kg=weight_kg,
                 reps=_to_optional_int(row[col["Reps"]]),
                 rpe=_to_optional_float(row[col["RPE"]]),
