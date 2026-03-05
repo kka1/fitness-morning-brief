@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phases 1, 2, 3 complete. Phase 4 in progress (Workout Data Integration).
+**Current focus:** Phases 1, 2, 3, 4 complete. Ready for Phase 5+ (Coaching Engine, Pipeline).
 
 ## Current Position
 
 Phase: 4 of 9 (Workout Data Integration)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-03-05 -- Completed 04-02-PLAN.md
+Plan: 3 of 3 in current phase
+Status: Phase complete
+Last activity: 2026-03-05 -- Completed 04-03-PLAN.md
 
-Progress: [████░░░░░░] 40%
+Progress: [████▌░░░░░] 45%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
+- Total plans completed: 9
 - Average duration: -
 - Total execution time: -
 
@@ -30,10 +30,10 @@ Progress: [████░░░░░░] 40%
 | 1 | 2/2 | - | - |
 | 2 | 2/2 | - | - |
 | 3 | 2/2 | - | - |
-| 4 | 2/3 | - | - |
+| 4 | 3/3 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 03-01 ✓, 03-02 ✓, 02-02 ✓, 04-01 ✓, 04-02 ✓
+- Last 5 plans: 03-02 ✓, 02-02 ✓, 04-01 ✓, 04-02 ✓, 04-03 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -64,6 +64,8 @@ Recent decisions affecting current work:
 - [04-02]: Hevy API uses api-key header (not Bearer token) per their API spec
 - [04-02]: 7-day re-fetch window on incremental sync catches edited workouts via upsert
 - [04-02]: Graceful degradation: API errors return collected data, empty key returns 0
+- [04-03]: Running counter for set_index instead of raw CSV Set Order (handles "F" failure sets)
+- [04-03]: Sources never mixed in single sync run; Hevy -> Strong CSV -> cached SQLite fallback
 
 ### Pending Todos
 
@@ -77,5 +79,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 04-02-PLAN.md. Hevy API client done. Next: 04-03 (Strong CSV parser).
+Stopped at: Completed 04-03-PLAN.md. Phase 4 complete. All workout data sources integrated (Hevy API, Strong CSV, cached SQLite). Next: Phase 5+ (Coaching Engine or Pipeline).
 Resume file: None
