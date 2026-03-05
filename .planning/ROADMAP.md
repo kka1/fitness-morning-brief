@@ -49,12 +49,13 @@ Plans:
   3. ECG data included when available; gracefully omitted when no readings exist
   4. When Fitbit has no data for a metric, the fetcher returns None for that field (not crash)
   5. OAuth token persists across runs without re-prompting for consent
-**Plans**: TBD
+**Plans**: 4 plans (2 original + 2 gap closure)
 
 Plans:
-- [ ] 02-01: Fitbit OAuth setup and token persistence
-- [ ] 02-02: Sleep data fetcher (stages, efficiency, breathing rate, SpO2, skin temp)
-- [ ] 02-03: Heart data fetcher (HRV, RHR, zones, AZM, VO2 Max, ECG)
+- [x] 02-01-PLAN.md — BiometricData dataclass, fetch_all_biometrics(), enhanced sleep with stages, expires_at fix
+- [x] 02-02-PLAN.md — Wire --fetch flag in main.py for CLI biometric output
+- [ ] 02-03-PLAN.md — [GAP] Extend BiometricData + extract deepRmssd/HR zones + add SpO2/BR/skin temp/AZM/VO2 Max/ECG fetchers
+- [ ] 02-04-PLAN.md — [GAP] Wire new fetchers into fetch_all_biometrics() + update --fetch output
 
 ### Phase 3: Withings Integration
 **Goal**: Pipeline reliably fetches weight, body fat %, and muscle mass from Withings with automatic token refresh
