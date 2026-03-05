@@ -12,7 +12,7 @@ This roadmap delivers an automated daily pipeline that pulls biometric and worko
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation & API Validation** - Project scaffolding, config structure, and live verification that Google Fit REST API works
+- [x] **Phase 1: Foundation & API Validation** - Project scaffolding, config structure, and live verification that Fitbit Web API works
 - [ ] **Phase 2: Google Fit Integration** - Pull HRV, resting heart rate, sleep data from Google Fit REST API
 - [ ] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
 - [ ] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
@@ -36,22 +36,22 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Project scaffolding, .env config, config.yaml validation, main.py --dry-run
-- [ ] 01-02-PLAN.md — Fitbit Web API validation spike and OAuth setup
+- [x] 01-01-PLAN.md — Project scaffolding, .env config, config.yaml validation, main.py --dry-run
+- [x] 01-02-PLAN.md — Fitbit Web API validation spike and OAuth setup
 
 ### Phase 2: Google Fit Integration
-**Goal**: Pipeline reliably fetches overnight HRV, resting heart rate, sleep duration, and sleep score from Google Fit for the last 24 hours
+**Goal**: Pipeline reliably fetches overnight HRV, resting heart rate, sleep duration, and sleep efficiency from Fitbit Web API for the last 24 hours
 **Depends on**: Phase 1
 **Requirements**: DATA-01
 **Success Criteria** (what must be TRUE):
-  1. Running the data fetcher prints yesterday's HRV (ms), resting heart rate (bpm), sleep hours, and sleep score to stdout
-  2. When Google Fit has no data for a metric, the fetcher returns None for that field (not crash)
+  1. Running the data fetcher prints yesterday's HRV (ms), resting heart rate (bpm), sleep hours, and sleep efficiency to stdout
+  2. When Fitbit has no data for a metric, the fetcher returns None for that field (not crash)
   3. OAuth token persists across runs without re-prompting for consent
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 02-01: Google Fit OAuth flow and token persistence
-- [ ] 02-02: HRV, RHR, and sleep data fetchers with error handling
+- [ ] 02-01-PLAN.md — BiometricData dataclass, enhanced sleep with stages, fetch_all_biometrics(), expires_at bug fix
+- [ ] 02-02-PLAN.md — Wire --fetch flag into main.py, end-to-end verification with live API
 
 ### Phase 3: Withings Integration
 **Goal**: Pipeline reliably fetches weight, body fat %, and muscle mass from Withings with automatic token refresh
@@ -169,7 +169,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & API Validation | 0/2 | Not started | - |
+| 1. Foundation & API Validation | 2/2 | Complete | 2026-03-04 |
 | 2. Google Fit Integration | 0/2 | Not started | - |
 | 3. Withings Integration | 0/2 | Not started | - |
 | 4. Workout Data Integration | 0/3 | Not started | - |
