@@ -2,9 +2,10 @@
 
 import json
 import os
+import sys
 import time
 from dataclasses import dataclass, fields
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import fitbit
 import requests
@@ -146,6 +147,193 @@ def _ensure_valid_withings_token() -> str:
         tokens = _refresh_withings_token(tokens)
 
     return tokens["access_token"]
+
+
+# ---------------------------------------------------------------------------
+# Withings measure types
+# ---------------------------------------------------------------------------
+
+WITHINGS_MEASURE_URL = "https://wbsapi.withings.net/measure"
+WITHINGS_WEIGHT = 1
+WITHINGS_FAT_RATIO = 6
+WITHINGS_MUSCLE_MASS = 76
+WITHINGS_BONE_MASS = 88
+MEASURE_TYPES = {1: "weight_kg", 6: "fat_pct", 76: "muscle_kg", 88: "bone_kg"}
+
+
+# ---------------------------------------------------------------------------
+# Body composition data contract
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class BodyComposition:
+    """Structured container for body composition readings from Withings."""
+
+    date: datetime
+    weight_kg: float | None = None
+    fat_pct: float | None = None
+    muscle_kg: float | None = None
+    bone_kg: float | None = None
+    is_stale: bool = False
+
+    @property
+    def weight_lbs(self) -> float | None:
+        """Convert weight from kg to lbs."""
+        if self.weight_kg is not None:
+            return round(self.weight_kg * 2.20462, 1)
+        return None
+
+    @property
+    def has_any_data(self) -> bool:
+        """True if any core body composition field has data."""
+        return any([
+            self.weight_kg is not None,
+            self.fat_pct is not None,
+            self.muscle_kg is not None,
+        ])
+
+    def to_dict(self) -> dict:
+        """Serialize all fields to a JSON-compatible dict."""
+        result = {}
+        for f in fields(self):
+            val = getattr(self, f.name)
+            if f.name == "date":
+                result[f.name] = val.isoformat() if val else None
+            else:
+                result[f.name] = val
+        result["weight_lbs"] = self.weight_lbs
+        return result
+
+
+# ---------------------------------------------------------------------------
+# Withings value decoding and parsing
+# ---------------------------------------------------------------------------
+
+def _decode_withings_value(value: int, unit: int) -> float:
+    """Decode Withings encoded value: real_value = value * 10^unit."""
+    return round(value * (10 ** unit), 2)
+
+
+def _parse_measuregrps(measuregrps: list, is_stale: bool = False) -> BodyComposition:
+    """Parse Withings measure groups into a BodyComposition dataclass.
+
+    Takes the most recent measurement group and extracts known measure types.
+    """
+    latest = max(measuregrps, key=lambda g: g["date"])
+    measure_date = datetime.fromtimestamp(latest["date"])
+
+    values = {}
+    for measure in latest.get("measures", []):
+        mtype = measure.get("type")
+        if mtype in MEASURE_TYPES:
+            field_name = MEASURE_TYPES[mtype]
+            values[field_name] = _decode_withings_value(
+                measure["value"], measure["unit"]
+            )
+
+    return BodyComposition(
+        date=measure_date,
+        weight_kg=values.get("weight_kg"),
+        fat_pct=values.get("fat_pct"),
+        muscle_kg=values.get("muscle_kg"),
+        bone_kg=values.get("bone_kg"),
+        is_stale=is_stale,
+    )
+
+
+def _fetch_latest_withings(access_token: str) -> BodyComposition:
+    """Fallback: fetch the most recent Withings measurement regardless of date."""
+    resp = requests.post(
+        WITHINGS_MEASURE_URL,
+        headers={"Authorization": f"Bearer {access_token}"},
+        data={
+            "action": "getmeas",
+            "category": 1,
+            "lastupdate": 0,
+        },
+    )
+    resp.raise_for_status()
+    result = resp.json()
+
+    if result.get("status") != 0:
+        raise RuntimeError(
+            f"Withings API error (status={result.get('status')}): {result}"
+        )
+
+    measuregrps = result.get("body", {}).get("measuregrps", [])
+    if not measuregrps:
+        return BodyComposition(date=datetime.now(), is_stale=True)
+
+    return _parse_measuregrps(measuregrps, is_stale=True)
+
+
+def fetch_withings_body_composition(target_date: date | None = None) -> BodyComposition:
+    """Fetch body composition data from Withings for a given date.
+
+    Falls back to most recent reading if no data exists for the target date.
+    Returns BodyComposition with all-None fields on any error (graceful degradation).
+    """
+    try:
+        access_token = _ensure_valid_withings_token()
+        target = target_date or date.today()
+
+        # Compute midnight-to-midnight UNIX timestamps for target date
+        start_dt = datetime.combine(target, datetime.min.time())
+        end_dt = datetime.combine(target + timedelta(days=1), datetime.min.time())
+        start_ts = int(start_dt.timestamp())
+        end_ts = int(end_dt.timestamp())
+
+        resp = requests.post(
+            WITHINGS_MEASURE_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            data={
+                "action": "getmeas",
+                "category": 1,
+                "startdate": start_ts,
+                "enddate": end_ts,
+            },
+        )
+        resp.raise_for_status()
+        result = resp.json()
+
+        if result.get("status") != 0:
+            raise RuntimeError(
+                f"Withings API error (status={result.get('status')}): {result}"
+            )
+
+        measuregrps = result.get("body", {}).get("measuregrps", [])
+        if not measuregrps:
+            # No data for target date -- fall back to most recent reading
+            return _fetch_latest_withings(access_token)
+
+        return _parse_measuregrps(measuregrps, is_stale=False)
+
+    except Exception as e:
+        print(f"Withings fetch error: {e}")
+        return BodyComposition(date=datetime.now())
+
+
+# ---------------------------------------------------------------------------
+# Withings validation / test
+# ---------------------------------------------------------------------------
+
+def test_withings_connection() -> None:
+    """Test Withings API connection by fetching current body composition."""
+    print("Testing Withings API connection...\n")
+
+    bc = fetch_withings_body_composition()
+
+    print(f"Date:       {bc.date}")
+    print(f"Weight:     {bc.weight_kg} kg ({bc.weight_lbs} lbs)")
+    print(f"Body fat:   {bc.fat_pct}%")
+    print(f"Muscle:     {bc.muscle_kg} kg")
+    print(f"Bone:       {bc.bone_kg} kg")
+    print(f"Stale data: {bc.is_stale}")
+
+    if bc.has_any_data:
+        print("\nAPI connection: SUCCESS - body composition data retrieved")
+    else:
+        print("\nAPI connection: No data retrieved (check tokens or weigh-in history)")
 
 
 # ---------------------------------------------------------------------------
@@ -315,4 +503,7 @@ def test_fitbit_connection() -> None:
 
 
 if __name__ == "__main__":
-    test_fitbit_connection()
+    if "--withings" in sys.argv:
+        test_withings_connection()
+    else:
+        test_fitbit_connection()
