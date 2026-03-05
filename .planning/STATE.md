@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phases 1, 2, 3, 4 complete. Ready for Phase 5+ (Coaching Engine, Pipeline).
+**Current focus:** Phases 1, 2 (incl. gap closure), 3, 4 complete. Ready for Phase 5+ (Coaching Engine, Pipeline).
 
 ## Current Position
 
 Phase: 4 of 9 (Workout Data Integration)
 Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-03-05 -- Completed 04-03-PLAN.md
+Last activity: 2026-03-05 -- Completed 02-03-PLAN.md (gap closure)
 
-Progress: [████▌░░░░░] 45%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
+- Total plans completed: 10
 - Average duration: -
 - Total execution time: -
 
@@ -28,12 +28,12 @@ Progress: [████▌░░░░░] 45%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 2/2 | - | - |
-| 2 | 2/2 | - | - |
+| 2 | 3/4 | - | - |
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 03-02 ✓, 02-02 ✓, 04-01 ✓, 04-02 ✓, 04-03 ✓
+- Last 5 plans: 02-02 ✓, 04-01 ✓, 04-02 ✓, 04-03 ✓, 02-03 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -59,6 +59,8 @@ Recent decisions affecting current work:
 - [03-02]: Omit meastype parameter from Withings API -- returns all types, filter client-side
 - [03-02]: BodyComposition frozen dataclass mirrors BiometricData pattern
 - [02-02]: Sleep stage data (deep/REM/light/wake) returns None from Fitbit API -- may need different endpoint or not available for Pixel Watch
+- [02-03]: fetch_hrv and fetch_resting_hr return dicts (not scalars) to carry extra data from same API response
+- [02-03]: fetch_ecg strips waveform samples to keep payload small for prompt builder
 - [04-01]: WorkoutStore uses datetime.now(timezone.utc) instead of deprecated utcnow()
 - [04-01]: PR query uses subquery join to get correct reps at max weight (avoids SQLite GROUP BY quirk)
 - [04-02]: Hevy API uses api-key header (not Bearer token) per their API spec
@@ -79,5 +81,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 04-03-PLAN.md. Phase 4 complete. All workout data sources integrated (Hevy API, Strong CSV, cached SQLite). Next: Phase 5+ (Coaching Engine or Pipeline).
+Stopped at: Completed 02-03-PLAN.md (gap closure). BiometricData now has full field set (14 new fields) and 6 new fetchers. Phase 2 gap closure in progress (02-04 remaining).
 Resume file: None
