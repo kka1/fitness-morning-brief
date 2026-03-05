@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phases 1-5 complete. Next: Phase 6 (Readiness & Coaching Engine).
+**Current focus:** Phase 6 (Readiness & Coaching Engine) in progress.
 
 ## Current Position
 
-Phase: 5 of 9 (Body Composition Analysis)
-Plan: 1 of 1 in current phase
-Status: Phase complete — verified (6/6 must-haves)
-Last activity: 2026-03-05 -- Phase 5 complete and verified
+Phase: 6 of 9 (Readiness & Coaching Engine)
+Plan: 2 of 3 in current phase
+Status: In progress
+Last activity: 2026-03-05 -- Completed 06-02-PLAN.md (WorkoutStore coaching query methods)
 
-Progress: [██████░░░░] 55%
+Progress: [███████░░░] 65%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
+- Total plans completed: 12
 - Average duration: -
 - Total execution time: -
 
@@ -32,9 +32,10 @@ Progress: [██████░░░░] 55%
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
 | 5 | 1/1 | ~2min | ~2min |
+| 6 | 1/3 | ~3min | ~3min |
 
 **Recent Trend:**
-- Last 5 plans: 04-02 ✓, 04-03 ✓, 02-03 ✓, 02-04 ✓, 05-01 ✓
+- Last 5 plans: 04-03 ✓, 02-03 ✓, 02-04 ✓, 05-01 ✓, 06-02 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -75,6 +76,7 @@ Recent decisions affecting current work:
 - [05-01]: Weight gets 5-label trend with rapid threshold alerts; fat/muscle get 3-label (no rapid labels)
 - [05-01]: Alert format: AlertFlag enum + human-readable message string (per user locked decision)
 - [05-01]: 0.3% stability band for trend direction; MIN_READINGS=2 for data sufficiency
+- [06-02]: Subquery join pattern reused for get_exercise_attempt_history() best-set-per-session (same SQLite GROUP BY fix as 04-01)
 
 ### Pending Todos
 
@@ -88,5 +90,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 05-01-PLAN.md -- Phase 5 complete (1/1 plans). fetch_withings_history() and analyze_body_composition() with trend analysis ready for prompt integration.
+Stopped at: Completed 06-02-PLAN.md -- WorkoutStore coaching query methods (get_last_exercise_sets, get_exercise_attempt_history, get_last_session_info) ready for progressive overload calculator (06-03).
 Resume file: None
