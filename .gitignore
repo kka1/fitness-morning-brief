@@ -1,0 +1,36 @@
+# Secrets and credentials
+.env
+token_store.json
+token_store.tmp
+workout_data.db
+credentials.json
+client_secret*.json
+
+# Personal config (training program, thresholds)
+config.yaml
+
+# Personal data
+*.csv
+data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
