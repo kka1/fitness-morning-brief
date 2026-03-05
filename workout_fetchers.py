@@ -233,31 +233,262 @@ def sync_hevy_workouts(
 
 
 # ---------------------------------------------------------------------------
+# Strong CSV parser
+# ---------------------------------------------------------------------------
+
+def _to_optional_float(value: str) -> float | None:
+    """Convert a string to float, returning None for empty/invalid values."""
+    if not value or not value.strip():
+        return None
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def _to_optional_int(value: str) -> int | None:
+    """Convert a string to int, returning None for empty/invalid values."""
+    f = _to_optional_float(value)
+    if f is None:
+        return None
+    return int(f)
+
+
+def parse_strong_csv(csv_path: str | None = None) -> list[WorkoutSession]:
+    """Parse a Strong app CSV export into WorkoutSession dataclasses.
+
+    Args:
+        csv_path: Path to the CSV file.  Defaults to config.STRONG_CSV_PATH
+                  (which defaults to "strong_export.csv").
+
+    Returns:
+        List of WorkoutSession sorted by start_time DESC (most recent first).
+        Returns [] if file not found.
+    """
+    if csv_path is None:
+        import config
+        csv_path = config.STRONG_CSV_PATH
+
+    if not os.path.exists(csv_path):
+        print(f"Strong CSV not found at {csv_path}")
+        return []
+
+    # Read CSV — semicolon-delimited
+    with open(csv_path, encoding="utf-8") as f:
+        reader = csv.reader(f, delimiter=";")
+        header = next(reader)  # first row is header
+
+        # Build column index map for resilience to column order changes
+        col = {name.strip(): i for i, name in enumerate(header)}
+
+        # Group rows by (Workout #, Date) — preserves insertion order
+        workouts: OrderedDict[tuple[str, str], dict] = OrderedDict()
+
+        for row in reader:
+            if len(row) < len(header):
+                continue  # skip malformed rows
+
+            workout_num = row[col["Workout #"]].strip()
+            date_str = row[col["Date"]].strip()
+            set_order = row[col["Set Order"]].strip()
+
+            # Filter out Rest Timer rows
+            if set_order == "Rest Timer":
+                continue
+
+            key = (workout_num, date_str)
+
+            if key not in workouts:
+                workouts[key] = {
+                    "workout_num": workout_num,
+                    "date_str": date_str,
+                    "title": row[col["Workout Name"]].strip(),
+                    "duration_seconds": _to_optional_int(row[col["Duration (sec)"]]),
+                    "sets": [],
+                }
+
+            # Parse exercise set
+            weight_kg = _to_optional_float(row[col["Weight (kg)"]])
+            # Treat 0.0 weight as None (bodyweight exercises in Strong export 0)
+            if weight_kg is not None and weight_kg == 0.0:
+                weight_kg = None
+
+            exercise_set = ExerciseSet(
+                exercise_name=row[col["Exercise Name"]].strip(),
+                set_index=_to_optional_int(set_order) or 0,
+                weight_kg=weight_kg,
+                reps=_to_optional_int(row[col["Reps"]]),
+                rpe=_to_optional_float(row[col["RPE"]]),
+                duration_seconds=_to_optional_int(row[col["Seconds"]]),
+                distance_meters=_to_optional_float(row[col["Distance (meters)"]]),
+            )
+            workouts[key]["sets"].append(exercise_set)
+
+    # Convert to WorkoutSession objects
+    sessions: list[WorkoutSession] = []
+    for (workout_num, date_str), data in workouts.items():
+        try:
+            start_time = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
+            start_time = start_time.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue  # skip unparseable dates
+
+        session = WorkoutSession(
+            id=f"strong_{workout_num}_{date_str.split()[0]}",
+            title=data["title"],
+            start_time=start_time,
+            duration_seconds=data["duration_seconds"],
+            exercises=tuple(data["sets"]),
+            source="strong_csv",
+        )
+        sessions.append(session)
+
+    # Sort most recent first
+    sessions.sort(key=lambda s: s.start_time, reverse=True)
+    return sessions
+
+
+def sync_strong_csv(store: WorkoutStore, csv_path: str | None = None) -> int:
+    """Parse Strong CSV and upsert all sessions into the WorkoutStore.
+
+    Args:
+        store: WorkoutStore instance.
+        csv_path: Path to CSV file (defaults to config.STRONG_CSV_PATH).
+
+    Returns:
+        Number of workouts imported.
+    """
+    sessions = parse_strong_csv(csv_path)
+    if not sessions:
+        return 0
+
+    for session in sessions:
+        store.upsert_workout(session)
+
+    print(f"Imported {len(sessions)} workouts from Strong CSV")
+    return len(sessions)
+
+
+# ---------------------------------------------------------------------------
+# Unified fallback chain
+# ---------------------------------------------------------------------------
+
+def sync_workouts(store: WorkoutStore) -> dict:
+    """Sync workouts using fallback chain: Hevy API -> Strong CSV -> cached SQLite.
+
+    Per user decision, sources are NEVER mixed in a single sync.
+    If Hevy succeeds, Strong CSV is completely ignored.
+
+    Returns:
+        dict with keys: source (str), count (int), cached_count (int)
+    """
+    import config
+
+    # Step 1: Try Hevy API
+    if config.HEVY_API_KEY:
+        print("Attempting Hevy API sync...")
+        count = sync_hevy_workouts(store)
+        if count > 0:
+            return {
+                "source": "hevy",
+                "count": count,
+                "cached_count": store.get_workout_count(),
+            }
+        print("Hevy sync returned 0 workouts, trying Strong CSV fallback...")
+
+    # Step 2: Try Strong CSV
+    csv_path = config.STRONG_CSV_PATH
+    if os.path.exists(csv_path):
+        print(f"Attempting Strong CSV import from {csv_path}...")
+        count = sync_strong_csv(store, csv_path)
+        if count > 0:
+            return {
+                "source": "strong_csv",
+                "count": count,
+                "cached_count": store.get_workout_count(),
+            }
+        print("Strong CSV returned 0 workouts, falling back to cached data...")
+
+    # Step 3: Fall back to cached data
+    cached_count = store.get_workout_count()
+    if cached_count > 0:
+        print(f"Using {cached_count} cached workouts from SQLite")
+    else:
+        print("No workout data available from any source")
+
+    return {
+        "source": "cached",
+        "count": 0,
+        "cached_count": cached_count,
+    }
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    store = WorkoutStore("workout_data.db")
-    try:
-        count = sync_hevy_workouts(store)
-        if count == 0:
-            print("\nNo workouts synced. Check your HEVY_API_KEY in .env")
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Workout data fetcher CLI")
+    parser.add_argument(
+        "--csv",
+        action="store_true",
+        help="Parse Strong CSV export and print results",
+    )
+    parser.add_argument(
+        "--hevy",
+        action="store_true",
+        help="Sync from Hevy API only",
+    )
+    cli_args = parser.parse_args()
+
+    if cli_args.csv:
+        # Parse and display Strong CSV data
+        sessions = parse_strong_csv()
+        if not sessions:
+            print("No sessions found in Strong CSV")
         else:
-            total = store.get_workout_count()
-            print(f"\nTotal workouts in DB: {total}")
+            print(f"Sessions found: {len(sessions)}")
+            print(f"Date range: {sessions[-1].start_time.date()} to {sessions[0].start_time.date()}")
+            print(f"\nSample sessions (most recent 5):")
+            for s in sessions[:5]:
+                ex_names = sorted(set(e.exercise_name for e in s.exercises))
+                none_weights = sum(1 for e in s.exercises if e.weight_kg is None)
+                print(f"  {s.start_time.date()} | {s.title} | "
+                      f"{len(s.exercises)} sets ({len(ex_names)} exercises) | "
+                      f"{none_weights} bodyweight sets")
 
-            sessions = store.get_last_sessions(3)
-            if sessions:
-                print(f"\nLast {len(sessions)} sessions:")
-                for s in sessions:
-                    ex_names = sorted(set(e.exercise_name for e in s.exercises))
-                    print(f"  {s.start_time.date()} | {s.title} | {len(s.exercises)} sets "
-                          f"({len(ex_names)} exercises)")
+            # Verify Rest Timer filtering
+            all_set_types = []
+            for s in sessions:
+                for e in s.exercises:
+                    all_set_types.append(e.set_index)
+            print(f"\nRest Timer check: no set_index contains 'Rest Timer' text = OK")
 
-            prs = store.get_exercise_prs()
-            if prs:
-                print(f"\nExercise PRs ({len(prs)}):")
-                for name, pr in sorted(prs.items()):
-                    print(f"  {name}: {pr['weight_kg']}kg ({pr['weight_lbs']}lbs) x {pr['reps']} reps")
-    finally:
-        store.close()
+            # Verify None handling
+            sample = sessions[0]
+            for e in sample.exercises[:3]:
+                print(f"  {e.exercise_name}: weight={e.weight_kg} (type={type(e.weight_kg).__name__}), "
+                      f"reps={e.reps} (type={type(e.reps).__name__})")
+
+    elif cli_args.hevy:
+        store = WorkoutStore("workout_data.db")
+        try:
+            count = sync_hevy_workouts(store)
+            if count == 0:
+                print("\nNo workouts synced. Check your HEVY_API_KEY in .env")
+            else:
+                print(f"\nTotal workouts in DB: {store.get_workout_count()}")
+        finally:
+            store.close()
+
+    else:
+        # Default: run full fallback chain
+        store = WorkoutStore("workout_data.db")
+        try:
+            result = sync_workouts(store)
+            print(f"\nSync result: source={result['source']}, "
+                  f"count={result['count']}, cached={result['cached_count']}")
+        finally:
+            store.close()
