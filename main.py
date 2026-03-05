@@ -154,6 +154,7 @@ def main() -> None:
 
         print(f"Date:             {bio.date}")
         print(f"HRV (RMSSD):      {bio.hrv_rmssd} ms" if bio.hrv_rmssd else "HRV (RMSSD):      None")
+        print(f"HRV (deep):       {bio.hrv_deep_rmssd} ms" if bio.hrv_deep_rmssd else "HRV (deep):       None")
         print(f"Resting HR:       {bio.resting_hr} bpm" if bio.resting_hr else "Resting HR:       None")
         print(f"Sleep:            {bio.sleep_hours} hours" if bio.sleep_hours else "Sleep:            None")
         print(f"Sleep Efficiency: {bio.sleep_efficiency}" if bio.sleep_efficiency else "Sleep Efficiency: None")
@@ -161,7 +162,34 @@ def main() -> None:
         print(f"REM Sleep:        {bio.rem_minutes} min" if bio.rem_minutes else "REM Sleep:        None")
         print(f"Light Sleep:      {bio.light_minutes} min" if bio.light_minutes else "Light Sleep:      None")
         print(f"Wake:             {bio.wake_minutes} min" if bio.wake_minutes else "Wake:             None")
+        print(f"Wake count:       {bio.wake_count}" if bio.wake_count is not None else "Wake count:       None")
         print(f"Steps:            {bio.steps}" if bio.steps else "Steps:            None")
+
+        print()
+        print("--- Sleep Biometrics ---")
+        print(f"Breathing Rate:   {bio.breathing_rate} breaths/min" if bio.breathing_rate else "Breathing Rate:   None")
+        print(f"SpO2 Avg:         {bio.spo2_avg}%" if bio.spo2_avg else "SpO2 Avg:         None")
+        print(f"SpO2 Min:         {bio.spo2_min}%" if bio.spo2_min else "SpO2 Min:         None")
+        print(f"SpO2 Max:         {bio.spo2_max}%" if bio.spo2_max else "SpO2 Max:         None")
+        print(f"Skin Temp Dev:    {bio.skin_temp_deviation}°" if bio.skin_temp_deviation else "Skin Temp Dev:    None")
+
+        print()
+        print("--- Heart & Fitness ---")
+        print(f"HR Zone Fat Burn: {bio.hr_zone_fat_burn_min} min" if bio.hr_zone_fat_burn_min else "HR Zone Fat Burn: None")
+        print(f"HR Zone Cardio:   {bio.hr_zone_cardio_min} min" if bio.hr_zone_cardio_min else "HR Zone Cardio:   None")
+        print(f"HR Zone Peak:     {bio.hr_zone_peak_min} min" if bio.hr_zone_peak_min else "HR Zone Peak:     None")
+        print(f"Active Zone Min:  {bio.active_zone_minutes}" if bio.active_zone_minutes else "Active Zone Min:  None")
+        print(f"VO2 Max:          {bio.vo2_max_low}-{bio.vo2_max_high}" if bio.vo2_max_low else "VO2 Max:          None")
+
+        print()
+        print("--- ECG ---")
+        if bio.ecg_readings:
+            print(f"ECG Readings:     {len(bio.ecg_readings)} reading(s)")
+            for r in bio.ecg_readings:
+                print(f"  - {r.get('start_time', '?')}: {r.get('classification', '?')} (avg HR: {r.get('avg_hr', '?')})")
+        else:
+            print("ECG Readings:     None")
+
         print(f"\nData available: {bio.has_any_data}")
         return
 
