@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Fitbit Integration** - Pull sleep stages, HRV, heart data, SpO2, breathing rate, skin temp, VO2 Max from Fitbit Web API
 - [x] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
 - [x] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
-- [ ] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
+- [x] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
 - [ ] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
 - [ ] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [ ] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
@@ -99,7 +99,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 05-01-PLAN.md — Multi-day Withings fetch + analyze_body_composition() with rolling averages, rate of change, trend labels, and alert flags
+- [x] 05-01-PLAN.md — Multi-day Withings fetch + analyze_body_composition() with rolling averages, rate of change, trend labels, and alert flags
 
 ### Phase 6: Readiness & Coaching Engine
 **Goal**: Pipeline produces a readiness verdict with reasoning, knows which session is next, and calculates specific overload targets per exercise
@@ -177,7 +177,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 2. Fitbit Integration | 4/4 | Complete | 2026-03-05 |
 | 3. Withings Integration | 2/2 | Complete | 2026-03-04 |
 | 4. Workout Data Integration | 3/3 | Complete | 2026-03-05 |
-| 5. Body Composition Analysis | 0/1 | Not started | - |
+| 5. Body Composition Analysis | 1/1 | Complete | 2026-03-05 |
 | 6. Readiness & Coaching Engine | 0/3 | Not started | - |
 | 7. AI Brief Generation | 0/2 | Not started | - |
 | 8. Email Delivery & Operations | 0/3 | Not started | - |

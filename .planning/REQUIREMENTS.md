@@ -122,8 +122,8 @@
 | COACH-03 | Phase 6 | Pending |
 | COACH-04 | Phase 6 | Pending |
 | COACH-05 | Phase 6 | Pending |
-| BODY-01 | Phase 5 | Pending |
-| BODY-02 | Phase 5 | Pending |
+| BODY-01 | Phase 5 | Complete |
+| BODY-02 | Phase 5 | Complete |
 | AI-01 | Phase 7 | Pending |
 | AI-02 | Phase 7 | Pending |
 | AI-03 | Phase 7 | Pending |
