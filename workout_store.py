@@ -328,6 +328,150 @@ class WorkoutStore:
         row = self.conn.execute("SELECT COUNT(*) FROM workouts").fetchone()
         return row[0] if row else 0
 
+    def get_last_exercise_sets(self, exercise_name: str, n_sessions: int = 1) -> list[dict]:
+        """Get sets for a specific exercise from the last N sessions containing it.
+
+        Returns list of dicts ordered most-recent-first:
+        [{"session_date": str (ISO), "session_title": str, "sets": [ExerciseSet, ...]}]
+
+        Only includes sessions that actually contain the named exercise.
+        """
+        self.conn.row_factory = sqlite3.Row
+        # Find workout_ids that contain this exercise, ordered most-recent-first
+        workout_rows = self.conn.execute(
+            """SELECT DISTINCT w.id, w.title, w.start_time
+               FROM workouts w
+               JOIN exercise_sets es ON es.workout_id = w.id
+               WHERE es.exercise_name = ?
+               ORDER BY w.start_time DESC
+               LIMIT ?""",
+            (exercise_name, n_sessions),
+        ).fetchall()
+
+        if not workout_rows:
+            self.conn.row_factory = None
+            return []
+
+        workout_ids = [r["id"] for r in workout_rows]
+        workout_info = {r["id"]: r for r in workout_rows}
+
+        # Fetch all sets for these workouts for this exercise
+        placeholders = ",".join("?" * len(workout_ids))
+        set_rows = self.conn.execute(
+            f"""SELECT workout_id, exercise_name, set_index, set_type,
+                       weight_kg, reps, duration_seconds, distance_meters, rpe
+                FROM exercise_sets
+                WHERE workout_id IN ({placeholders})
+                  AND exercise_name = ?
+                ORDER BY set_index""",
+            (*workout_ids, exercise_name),
+        ).fetchall()
+        self.conn.row_factory = None
+
+        # Group sets by workout_id, preserve workout order
+        sets_by_workout: dict[str, list[ExerciseSet]] = {wid: [] for wid in workout_ids}
+        for row in set_rows:
+            sets_by_workout[row["workout_id"]].append(
+                ExerciseSet(
+                    exercise_name=row["exercise_name"],
+                    set_index=row["set_index"],
+                    weight_kg=row["weight_kg"],
+                    reps=row["reps"],
+                    duration_seconds=row["duration_seconds"],
+                    distance_meters=row["distance_meters"],
+                    rpe=row["rpe"],
+                    set_type=row["set_type"],
+                )
+            )
+
+        return [
+            {
+                "session_date": workout_info[wid]["start_time"],
+                "session_title": workout_info[wid]["title"],
+                "sets": sets_by_workout[wid],
+            }
+            for wid in workout_ids
+        ]
+
+    def get_exercise_attempt_history(self, exercise_name: str, n_attempts: int = 3) -> list[dict]:
+        """Get the best set per session for a specific exercise, last N sessions.
+
+        Returns list of dicts ordered most-recent-first:
+        [{"session_date": str (ISO), "best_weight_kg": float, "best_reps": int, "volume": float}]
+
+        "Best" = highest (weight_kg * reps) product. Volume = weight_kg * reps for that set.
+        """
+        self.conn.row_factory = sqlite3.Row
+        rows = self.conn.execute(
+            """SELECT w.start_time AS session_date,
+                      es.weight_kg AS best_weight_kg,
+                      es.reps AS best_reps,
+                      (es.weight_kg * es.reps) AS volume
+               FROM exercise_sets es
+               JOIN workouts w ON w.id = es.workout_id
+               INNER JOIN (
+                   SELECT es2.workout_id, MAX(es2.weight_kg * es2.reps) AS max_vol
+                   FROM exercise_sets es2
+                   WHERE es2.exercise_name = ?
+                     AND es2.weight_kg IS NOT NULL
+                     AND es2.reps IS NOT NULL
+                   GROUP BY es2.workout_id
+               ) best ON es.workout_id = best.workout_id
+                      AND (es.weight_kg * es.reps) = best.max_vol
+               WHERE es.exercise_name = ?
+                 AND es.weight_kg IS NOT NULL
+                 AND es.reps IS NOT NULL
+               GROUP BY w.id
+               ORDER BY w.start_time DESC
+               LIMIT ?""",
+            (exercise_name, exercise_name, n_attempts),
+        ).fetchall()
+        self.conn.row_factory = None
+
+        return [
+            {
+                "session_date": row["session_date"],
+                "best_weight_kg": row["best_weight_kg"],
+                "best_reps": row["best_reps"],
+                "volume": row["volume"],
+            }
+            for row in rows
+        ]
+
+    def get_last_session_info(self) -> dict | None:
+        """Get the most recent workout's title and date.
+
+        Returns {"title": str, "start_date": date, "session_key": str | None}
+        or None if no workouts exist.
+        The session_key is extracted by matching title against common patterns,
+        but the caller should do the definitive matching against config sessions.
+        """
+        self.conn.row_factory = sqlite3.Row
+        row = self.conn.execute(
+            "SELECT title, start_time FROM workouts ORDER BY start_time DESC LIMIT 1"
+        ).fetchone()
+        self.conn.row_factory = None
+
+        if not row:
+            return None
+
+        start_date = datetime.fromisoformat(row["start_time"]).date()
+        title = row["title"]
+
+        # Simple session key extraction: look for A/B/C or 1/2/3 pattern
+        session_key = None
+        title_upper = title.upper()
+        for suffix in ("A", "B", "C", "1", "2", "3"):
+            if title_upper.endswith(f" {suffix}") or title_upper.endswith(suffix):
+                session_key = suffix
+                break
+
+        return {
+            "title": title,
+            "start_date": start_date,
+            "session_key": session_key,
+        }
+
 
 # ---------------------------------------------------------------------------
 # Smoke test
@@ -424,6 +568,44 @@ if __name__ == "__main__":
             assert s.title == "Full Body A (updated)", "Title not updated"
             assert len(s.exercises) == 2, f"Expected 2 sets, got {len(s.exercises)}"
             print(f"  Updated session: {s.title} - {len(s.exercises)} sets (correct)")
+
+    # --- Test get_last_exercise_sets ---
+    bench_sets = store.get_last_exercise_sets("Bench Press", n_sessions=2)
+    print(f"\nBench Press last 2 sessions: {len(bench_sets)} sessions found")
+    for s in bench_sets:
+        print(f"  {s['session_title']}: {len(s['sets'])} sets")
+    assert len(bench_sets) == 2, f"Expected 2 sessions with Bench Press, got {len(bench_sets)}"
+
+    squat_sets = store.get_last_exercise_sets("Squat", n_sessions=5)
+    print(f"\nSquat sessions (asked 5, have 1): {len(squat_sets)} sessions found")
+    assert len(squat_sets) == 1, f"Expected 1 session with Squat, got {len(squat_sets)}"
+
+    missing_sets = store.get_last_exercise_sets("Curl", n_sessions=1)
+    assert len(missing_sets) == 0, "Expected 0 sessions for non-existent exercise"
+
+    # --- Test get_exercise_attempt_history ---
+    bench_history = store.get_exercise_attempt_history("Bench Press", n_attempts=3)
+    print(f"\nBench Press attempt history: {len(bench_history)} attempts")
+    for h in bench_history:
+        print(f"  {h['session_date']}: {h['best_weight_kg']}kg x {h['best_reps']} (vol={h['volume']})")
+    assert len(bench_history) == 2, f"Expected 2 attempts, got {len(bench_history)}"
+    # Most recent first: session2 best volume = max(82.5*8, 87.5*5) = 660 (82.5kg)
+    # Session1 (updated) best volume = 82.5*8 = 660
+    assert bench_history[0]["best_weight_kg"] == 82.5, (
+        f"Most recent session best should be 82.5kg, got {bench_history[0]['best_weight_kg']}"
+    )
+
+    # --- Test get_last_session_info ---
+    info = store.get_last_session_info()
+    print(f"\nLast session: {info['title']} on {info['start_date']}")
+    # Note: session1 was upserted with updated title, but session2 is still more recent
+    assert info["title"] == "Full Body B", f"Expected 'Full Body B', got '{info['title']}'"
+    assert info["session_key"] == "B", f"Expected session_key 'B', got '{info['session_key']}'"
+
+    # --- Test get_last_session_info on empty DB ---
+    empty_store = WorkoutStore(":memory:")
+    assert empty_store.get_last_session_info() is None, "Empty DB should return None"
+    empty_store.close()
 
     store.close()
     print("\nAll methods OK")
