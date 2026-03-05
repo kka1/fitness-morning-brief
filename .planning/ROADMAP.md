@@ -2,7 +2,7 @@
 
 ## Overview
 
-This roadmap delivers an automated daily pipeline that pulls biometric and workout data from three sources (Google Fit, Withings, Hevy/Strong), computes readiness and coaching insights, sends everything to Claude for a personalized morning brief, and emails it at 8:30 AM CST. The pipeline is built source-by-source with a shared foundation, then layered with analysis, AI generation, and operational hardening. Phase 1 validates the critical Google Fit API risk before committing to the architecture.
+This roadmap delivers an automated daily pipeline that pulls biometric and workout data from three sources (Fitbit Web API, Withings, Hevy/Strong), computes readiness and coaching insights, sends everything to Claude for a personalized morning brief, and emails it at 8:30 AM CST. The pipeline is built source-by-source with a shared foundation, then layered with analysis, AI generation, and operational hardening. Phase 1 validates the Fitbit Web API connection before committing to the architecture.
 
 ## Phases
 
@@ -13,8 +13,8 @@ This roadmap delivers an automated daily pipeline that pulls biometric and worko
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation & API Validation** - Project scaffolding, config structure, and live verification that Fitbit Web API works
-- [ ] **Phase 2: Google Fit Integration** - Pull HRV, resting heart rate, sleep data from Google Fit REST API
-- [ ] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
+- [ ] **Phase 2: Fitbit Integration** - Pull sleep stages, HRV, heart data, SpO2, breathing rate, skin temp, VO2 Max from Fitbit Web API
+- [x] **Phase 3: Withings Integration** - Pull body composition data with OAuth token refresh
 - [ ] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
 - [ ] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
 - [ ] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
@@ -65,8 +65,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Withings OAuth setup script and token management (load/save/refresh)
-- [ ] 03-02-PLAN.md — BodyComposition dataclass, fetcher with value decoding and stale-data fallback
+- [x] 03-01-PLAN.md — Withings OAuth setup script and token management (load/save/refresh)
+- [x] 03-02-PLAN.md — BodyComposition dataclass, fetcher with value decoding and stale-data fallback
 
 ### Phase 4: Workout Data Integration
 **Goal**: Pipeline ingests workout history from Hevy API (or Strong CSV fallback) and stores it in SQLite for history queries
@@ -170,8 +170,8 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & API Validation | 2/2 | Complete | 2026-03-04 |
-| 2. Google Fit Integration | 0/2 | Not started | - |
-| 3. Withings Integration | 0/2 | Not started | - |
+| 2. Google Fit Integration | 1/2 | In progress | - |
+| 3. Withings Integration | 2/2 | Complete | 2026-03-04 |
 | 4. Workout Data Integration | 0/3 | Not started | - |
 | 5. Body Composition Analysis | 0/1 | Not started | - |
 | 6. Readiness & Coaching Engine | 0/3 | Not started | - |

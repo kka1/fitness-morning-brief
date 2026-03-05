@@ -7,7 +7,12 @@
 
 ### Data Sources
 
-- [ ] **DATA-01**: Pipeline pulls HRV, resting heart rate, sleep hours, and sleep score from Google Fit REST API (Pixel Watch data)
+- [ ] **DATA-01**: Pipeline pulls health data from the Fitbit Web API (Pixel Watch → Fitbit cloud), replacing the originally planned Google Health Connect approach (which has no REST API)
+- [ ] **DATA-01a**: Sleep: stages (light/deep/REM/wake minutes + 30-day averages), wake count, time asleep vs time in bed, sleep efficiency
+- [ ] **DATA-01b**: Sleep biometrics: overnight breathing rate (per sleep stage), SpO2 (avg/min/max), nightly skin temperature deviation from baseline
+- [ ] **DATA-01c**: Heart: HRV with both `dailyRmssd` and `deepRmssd`, resting heart rate, heart rate zones (Fat Burn/Cardio/Peak with time-in-zone and calories)
+- [ ] **DATA-01d**: Fitness: Active Zone Minutes (total + per-zone breakdown), VO2 Max estimate (cardio fitness score)
+- [ ] **DATA-01e**: ECG rhythm classification (Normal/AFib/Inconclusive) when user-triggered readings are available; omit gracefully when absent
 - [ ] **DATA-02**: Pipeline pulls weight, body fat %, and muscle mass from Withings API with unit conversion (`value * 10^unit`)
 - [ ] **DATA-03**: Pipeline ingests workout history from Hevy API (primary) with session details, sets, reps, weight
 - [ ] **DATA-04**: Pipeline ingests workout history from Strong CSV via Google Drive polling (fallback if Hevy unavailable)
@@ -15,8 +20,8 @@
 
 ### Readiness & Coaching
 
-- [ ] **COACH-01**: Pipeline computes readiness score (green/yellow/red) by comparing today's HRV to 14-day rolling average, with plain-English reasoning
-- [ ] **COACH-02**: Pipeline defaults to yellow readiness during 14-day cold start period with "baseline building" note
+- [ ] **COACH-01**: Pipeline computes readiness score (green/yellow/red) using HRV (daily + deep sleep RMSSD), resting HR, sleep quality (efficiency, deep/REM minutes, wake count), SpO2, and skin temp deviation — compared against personal rolling baselines, with plain-English reasoning
+- [ ] **COACH-02**: Pipeline defaults to yellow readiness during 14-day cold start period with "building your baseline" note
 - [ ] **COACH-03**: Pipeline tracks A/B/C session rotation by deriving next session from workout history
 - [ ] **COACH-04**: Pipeline computes progressive overload targets per exercise (compound: +5lb, isolation: +2.5lb or +1 rep) based on last performance
 - [ ] **COACH-05**: On rest days, brief includes active recovery suggestion and tomorrow's session preview with targets
@@ -47,6 +52,24 @@
 - [ ] **CFG-02**: Credentials stored in `.env` file, never in source code
 - [ ] **CFG-03**: Readiness thresholds, overload increments, and other constants configurable in `config.py`
 
+### Security
+
+- [ ] **SEC-01**: OAuth tokens stored using system keychain (`keyring` library) instead of plaintext JSON; fall back to encrypted file if keychain unavailable
+- [ ] **SEC-02**: `.env` and `token_store.json` files created with `chmod 600` (owner-only read/write) permissions
+- [ ] **SEC-03**: Pre-commit hook rejects commits containing API key patterns (e.g., `sk-ant-`, OAuth tokens, client secrets)
+- [ ] **SEC-04**: Strong CSV input sanitized before prompt inclusion — strip/escape content that could act as prompt injection
+- [ ] **SEC-05**: All external API responses validated for expected shape before use (Withings, Google Fit, Hevy)
+- [ ] **SEC-06**: Python dependencies pinned to exact versions in `requirements.txt` (no `>=` ranges)
+- [ ] **SEC-07**: Config loader uses absolute paths so cron execution doesn't break file resolution
+- [ ] **SEC-08**: No personally identifiable information (name, email) included in Claude API prompts
+- [ ] **SEC-09**: Google OAuth scoped to a dedicated Google account (not personal), isolating Drive/Gmail access from primary account
+- [ ] **SEC-10**: Google Drive scope narrowed to `drive.file` (app-created/opened files only) instead of `drive.readonly`
+- [ ] **SEC-11**: Withings developer app registered under a separate email, not the primary Withings account
+- [ ] **SEC-12**: Setup guide documents how to rotate each credential (Anthropic key, Google OAuth, Withings OAuth) with quarterly rotation reminder
+- [ ] **SEC-13**: Pipeline enforces a global timeout (60 seconds) so hung API calls don't leave zombie processes
+- [ ] **SEC-14**: Cron job runs as a dedicated OS user with minimal permissions, not the user's main login
+- [ ] **SEC-15**: Log files auto-deleted after 30 days to avoid accumulating personal health data on disk
+
 ## v2 Requirements
 
 ### Conversational
@@ -73,7 +96,7 @@
 | Social/community features | Single-user personal tool |
 | Workout video/animation library | Strong/Hevy handle in-gym UX |
 | Real-time workout tracking | Strong/Hevy handle this; we consume their data |
-| Detailed sleep stage analysis | Total hours + score sufficient for readiness |
+| ~~Detailed sleep stage analysis~~ | ~~Total hours + score sufficient for readiness~~ — **NOW IN SCOPE (DATA-01a/b)** |
 | Cardio programming | User's goal is 3x/week strength, not endurance |
 | Custom program builder | A/B/C templates in config file is sufficient |
 | Gamification | Counterproductive for recovery-aware programming |
@@ -85,7 +108,12 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 3 | Pending |
+| DATA-01a | Phase 2 | Pending |
+| DATA-01b | Phase 2 | Pending |
+| DATA-01c | Phase 2 | Pending |
+| DATA-01d | Phase 2 | Pending |
+| DATA-01e | Phase 2 | Pending |
+| DATA-02 | Phase 3 | Complete |
 | DATA-03 | Phase 4 | Pending |
 | DATA-04 | Phase 4 | Pending |
 | DATA-05 | Phase 4 | Pending |
@@ -101,19 +129,34 @@
 | AI-03 | Phase 7 | Pending |
 | OPS-01 | Phase 8 | Pending |
 | OPS-02 | Phase 9 | Pending |
-| OPS-03 | Phase 3 | Pending |
+| OPS-03 | Phase 3 | Complete |
 | OPS-04 | Phase 8 | Pending |
 | OPS-05 | Phase 8 | Pending |
 | OPS-06 | Phase 8 | Pending |
 | CFG-01 | Phase 1 | Pending |
 | CFG-02 | Phase 1 | Pending |
 | CFG-03 | Phase 1 | Pending |
+| SEC-01 | Phase 1 | Pending |
+| SEC-02 | Phase 1 | Pending |
+| SEC-03 | Phase 1 | Pending |
+| SEC-04 | Phase 4 | Pending |
+| SEC-05 | Phase 2, 3, 4 | Pending |
+| SEC-06 | Phase 1 | Pending |
+| SEC-07 | Phase 1 | Pending |
+| SEC-08 | Phase 7 | Pending |
+| SEC-09 | Phase 1 | Pending |
+| SEC-10 | Phase 1 | Pending |
+| SEC-11 | Phase 1 | Pending |
+| SEC-12 | Phase 1 | Pending |
+| SEC-13 | Phase 8 | Pending |
+| SEC-14 | Phase 8 | Pending |
+| SEC-15 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 24 total
-- Mapped to phases: 24
+- v1 requirements: 44 total
+- Mapped to phases: 44
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-04 after roadmap creation*
+*Last updated: 2026-03-05 — switched from Google Health Connect to Fitbit Web API, added sleep depth + full heart data suite*
