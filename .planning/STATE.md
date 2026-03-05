@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 6 (Readiness & Coaching Engine) in progress.
+**Current focus:** Phase 6 (Readiness & Coaching Engine) complete. Ready for Phase 7.
 
 ## Current Position
 
 Phase: 6 of 9 (Readiness & Coaching Engine)
-Plan: 2 of 3 in current phase (06-01, 06-02 complete)
-Status: In progress
-Last activity: 2026-03-05 -- Completed 06-01-PLAN.md (Readiness Scoring Engine)
+Plan: 3 of 3 in current phase (06-01, 06-02, 06-03 complete)
+Status: Phase complete
+Last activity: 2026-03-05 -- Completed 06-03-PLAN.md (Session Rotation & Progressive Overload)
 
-Progress: [████████░░] 68%
+Progress: [████████░░] 74%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 14
 - Average duration: -
 - Total execution time: -
 
@@ -32,10 +32,10 @@ Progress: [████████░░] 68%
 | 3 | 2/2 | - | - |
 | 4 | 3/3 | - | - |
 | 5 | 1/1 | ~2min | ~2min |
-| 6 | 2/3 | ~7min | ~3.5min |
+| 6 | 3/3 | ~10min | ~3.3min |
 
 **Recent Trend:**
-- Last 5 plans: 02-03 ✓, 02-04 ✓, 05-01 ✓, 06-02 ✓, 06-01 ✓
+- Last 5 plans: 02-04 ✓, 05-01 ✓, 06-01 ✓, 06-02 ✓, 06-03 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -80,6 +80,10 @@ Recent decisions affecting current work:
 - [06-01]: Sleep modifier can only downgrade readiness (green->yellow, yellow->red), never upgrade
 - [06-01]: build_user_prompt updated to accept ReadinessResult dataclass (backward-compatible with dict)
 - [06-02]: Subquery join pattern reused for get_exercise_attempt_history() best-set-per-session (same SQLite GROUP BY fix as 04-01)
+- [06-03]: Config.yaml uses int keys (1/2/3) for sessions; _session_key_lookup() handles int/str transparently
+- [06-03]: Bodyweight exercises (progression: "+1 rep") handled with increment_lbs=0, skip weight-based overload
+- [06-03]: Stall detection uses weight comparison across 3 sessions (not volume), triggers 10% auto-deload
+- [06-03]: determine_next_session() kept for backward compatibility; determine_today_plan() is the upgrade
 
 ### Pending Todos
 
@@ -93,5 +97,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-05
-Stopped at: Completed 06-01-PLAN.md -- ReadinessStatus enum, ReadinessResult frozen dataclass, upgraded compute_readiness() with 14-day baseline, sleep modifier, and cold start handling. Ready for 06-03 (progressive overload calculator).
+Stopped at: Completed 06-03-PLAN.md -- Phase 6 complete. SessionPlan + ExerciseTarget dataclasses, determine_today_plan() with rest day enforcement and session rotation, compute_overload_targets() with stall detection and auto-deload. Ready for Phase 7 (prompt builder + pipeline wiring).
 Resume file: None
