@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 3 complete (Withings Integration). Phase 2 plan 02 still pending. Phases 2/4 can continue in parallel.
+**Current focus:** Phases 1, 2, 3 complete. Next: Phase 4 (Workout Data Integration).
 
 ## Current Position
 
-Phase: 3 of 9 (Withings Integration)
+Phase: 2 of 9 (Fitbit Integration)
 Plan: 2 of 2 in current phase
 Status: Phase complete
-Last activity: 2026-03-04 -- Completed 03-02-PLAN.md
+Last activity: 2026-03-05 -- Completed 02-02-PLAN.md
 
-Progress: [██▓░░░░░░░] 25%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5
+- Total plans completed: 6
 - Average duration: -
 - Total execution time: -
 
@@ -28,11 +28,11 @@ Progress: [██▓░░░░░░░] 25%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 2/2 | - | - |
-| 2 | 1/2 | - | - |
+| 2 | 2/2 | - | - |
 | 3 | 2/2 | - | - |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 ✓, 01-02 ✓, 02-01 ✓, 03-01 ✓, 03-02 ✓
+- Last 5 plans: 01-02 ✓, 02-01 ✓, 03-01 ✓, 03-02 ✓, 02-02 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -57,6 +57,7 @@ Recent decisions affecting current work:
 - [03-01]: Withings tokens stored under "withings" sub-key in shared token_store.json
 - [03-02]: Omit meastype parameter from Withings API -- returns all types, filter client-side
 - [03-02]: BodyComposition frozen dataclass mirrors BiometricData pattern
+- [02-02]: Sleep stage data (deep/REM/light/wake) returns None from Fitbit API -- may need different endpoint or not available for Pixel Watch
 
 ### Pending Todos
 
@@ -69,6 +70,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04
-Stopped at: Completed 03-02-PLAN.md. Phase 3 (Withings Integration) fully complete. Next: 02-02 or Phase 4.
+Last session: 2026-03-05
+Stopped at: Completed 02-02-PLAN.md. Phase 2 (Fitbit Integration) fully complete. Phases 1, 2, 3 done. Next: Phase 4 (Workout Data Integration).
 Resume file: None
