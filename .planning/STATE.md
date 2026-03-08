@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 7 (AI Brief Generation) in progress.
+**Current focus:** Phase 7 (AI Brief Generation) complete. Ready for Phase 8 (Email Delivery).
 
 ## Current Position
 
 Phase: 7 of 9 (AI Brief Generation)
-Plan: 1 of 2 in current phase (07-01 complete)
-Status: In progress
-Last activity: 2026-03-08 -- Completed 07-01-PLAN.md (Prompt Enhancement & Config)
+Plan: 2 of 2 in current phase (07-02 complete)
+Status: Phase complete
+Last activity: 2026-03-08 -- Completed 07-02-PLAN.md (Response Validation & Pipeline Wiring)
 
-Progress: [████████░░] 79%
+Progress: [████████░░] 82%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
+- Total plans completed: 16
 - Average duration: -
 - Total execution time: -
 
@@ -33,10 +33,10 @@ Progress: [████████░░] 79%
 | 4 | 3/3 | - | - |
 | 5 | 1/1 | ~2min | ~2min |
 | 6 | 3/3 | ~10min | ~3.3min |
-| 7 | 1/2 | ~2min | ~2min |
+| 7 | 2/2 | ~5min | ~2.5min |
 
 **Recent Trend:**
-- Last 5 plans: 05-01 ✓, 06-01 ✓, 06-02 ✓, 06-03 ✓, 07-01 ✓
+- Last 5 plans: 06-01 ✓, 06-02 ✓, 06-03 ✓, 07-01 ✓, 07-02 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -90,6 +90,10 @@ Recent decisions affecting current work:
 - [07-01]: Removed ## Daily Targets section from system prompt -- locked to 4 sections only
 - [07-01]: Missing data labeled 'unavailable' instead of 'N/A' for Claude to skip gracefully
 - [07-01]: PRs filtered to today's session exercises to keep prompt focused
+- [07-02]: Fixed 5lb tolerance for weight overrides (covers standard 2.5-5lb progression increments)
+- [07-02]: Fallback coaching note is simple -- stall info already embedded in session_plan_text
+- [07-02]: body_comp_measured_date uses yesterday unconditionally (pipeline always fetches Withings for previous day)
+- [07-02]: Weight overrides always applied even on valid briefs (engine targets more reliable than Claude)
 
 ### Pending Todos
 
@@ -103,5 +107,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-08
-Stopped at: Completed 07-01-PLAN.md -- Config-driven Claude API, enhanced prompts with 4-section format, freshness labels, PR filtering, engine target hard constraints. Ready for 07-02 (pipeline wiring + validation).
+Stopped at: Completed 07-02-PLAN.md -- Response validation layer with 4-section check, hallucination detection, weight overrides, and validate-retry-fallback flow. Phase 7 complete. Ready for Phase 8 (Email Delivery).
 Resume file: None
