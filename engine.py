@@ -1,5 +1,6 @@
 """Readiness scoring, prompt building, and Claude API call."""
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import Enum
@@ -1240,6 +1241,305 @@ def call_claude(system_prompt: str, user_prompt: str) -> tuple[str, str]:
     )
 
     return message.content[0].text, message.stop_reason
+
+
+# ---------------------------------------------------------------------------
+# 6. Response validation, weight overrides, and fallback
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BriefValidation:
+    """Result of validating a Claude brief response."""
+
+    is_valid: bool
+    brief_text: str
+    missing_sections: list[str]
+    hallucinated_exercises: list[str]
+    weight_overrides: dict[str, str]  # {exercise_name: "corrected line"}
+    truncated: bool
+    warnings: list[str]
+
+
+@dataclass(frozen=True)
+class BriefResult:
+    """Final brief output with source tracking."""
+
+    text: str
+    source: str  # "claude", "claude_retry", or "fallback"
+    validation: BriefValidation | None
+
+
+# Section patterns: maps normalized name to regex alternatives
+_SECTION_PATTERNS: dict[str, re.Pattern] = {
+    "readiness": re.compile(r"#+\s*readiness", re.IGNORECASE),
+    "session": re.compile(
+        r"#+\s*(?:today'?s?\s+session|session|workout)", re.IGNORECASE
+    ),
+    "recomp": re.compile(
+        r"#+\s*(?:body\s+recomp|recomp)", re.IGNORECASE
+    ),
+    "coaching": re.compile(
+        r"#+\s*(?:one\s+coaching\s+note|coaching\s+note|coaching)", re.IGNORECASE
+    ),
+}
+
+_REQUIRED_SECTIONS = ["readiness", "session", "recomp", "coaching"]
+
+
+def _parse_sections(brief_text: str) -> dict[str, str]:
+    """Parse brief text into normalized section name -> content mapping."""
+    found: dict[str, tuple[int, str]] = {}  # name -> (position, content)
+
+    for name, pattern in _SECTION_PATTERNS.items():
+        match = pattern.search(brief_text)
+        if match:
+            found[name] = (match.start(), name)
+
+    if not found:
+        return {}
+
+    # Sort by position to extract content between sections
+    ordered = sorted(found.items(), key=lambda x: x[1][0])
+    result: dict[str, str] = {}
+
+    for i, (name, (pos, _)) in enumerate(ordered):
+        # Find end of header line
+        header_end = brief_text.index("\n", pos) if "\n" in brief_text[pos:] else len(brief_text)
+        # Content runs until next section or end
+        if i + 1 < len(ordered):
+            next_pos = ordered[i + 1][1][0]
+            content = brief_text[header_end:next_pos].strip()
+        else:
+            content = brief_text[header_end:].strip()
+        result[name] = content
+
+    return result
+
+
+def detect_hallucinated_exercises(
+    brief_text: str,
+    valid_exercises: list[str],
+) -> list[str]:
+    """Find exercise names in the brief that aren't in the user's program."""
+    if not valid_exercises:
+        return []
+
+    # Extract exercise-like patterns
+    bold_items = re.findall(r"\*\*([^*]+)\*\*", brief_text)
+    list_items = re.findall(r"^[-*]\s+([^:]+):", brief_text, re.MULTILINE)
+
+    # Combine and deduplicate
+    mentioned = set()
+    for item in bold_items + list_items:
+        item = item.strip()
+        if len(item) < 3:
+            continue
+        # Filter out section headers
+        header_words = {"readiness", "session", "recomp", "coaching", "targets",
+                        "note", "pulse", "today", "workout", "brief"}
+        if any(hw in item.lower() for hw in header_words):
+            continue
+        mentioned.add(item)
+
+    # Check each mentioned item against valid exercises using substring match
+    valid_lower = [v.lower() for v in valid_exercises]
+    hallucinated = []
+    for item in mentioned:
+        item_lower = item.lower()
+        matched = False
+        for valid in valid_lower:
+            if valid in item_lower or item_lower in valid:
+                matched = True
+                break
+        if not matched:
+            hallucinated.append(item)
+
+    return sorted(hallucinated)
+
+
+def apply_weight_overrides(
+    brief_text: str,
+    engine_targets: dict[str, dict],
+) -> tuple[str, dict[str, str]]:
+    """Replace Claude's weight/rep numbers with engine-computed values.
+
+    Args:
+        brief_text: Claude's response text.
+        engine_targets: {exercise_name: {"weight_lbs": float|None, "reps": int, "sets": int}}
+
+    Returns:
+        (modified_text, overrides_applied) where overrides_applied maps
+        exercise name to the corrected prescription string.
+    """
+    if not engine_targets:
+        return brief_text, {}
+
+    overrides: dict[str, str] = {}
+    lines = brief_text.split("\n")
+    weight_pattern = re.compile(r"(\d+(?:\.\d+)?)\s*(?:lb|lbs|pounds?)", re.IGNORECASE)
+
+    for exercise_name, targets in engine_targets.items():
+        engine_weight = targets.get("weight_lbs")
+        if engine_weight is None:
+            continue  # bodyweight exercise, skip
+
+        ex_lower = exercise_name.lower()
+        for i, line in enumerate(lines):
+            line_lower = line.lower()
+            if ex_lower not in line_lower and line_lower not in ex_lower:
+                # Try substring match (exercise name contains line text or vice versa)
+                # But we need the exercise name to appear in the line
+                if not any(word in line_lower for word in ex_lower.split() if len(word) > 3):
+                    continue
+
+            match = weight_pattern.search(line)
+            if match:
+                claude_weight = float(match.group(1))
+                if abs(claude_weight - engine_weight) > 5.0:
+                    corrected_line = line[:match.start(1)] + str(engine_weight) + line[match.end(1):]
+                    lines[i] = corrected_line
+                    overrides[exercise_name] = corrected_line.strip()
+
+    return "\n".join(lines), overrides
+
+
+def validate_brief(
+    brief_text: str,
+    stop_reason: str,
+    valid_exercises: list[str],
+    engine_targets: dict[str, dict],
+) -> BriefValidation:
+    """Validate Claude's response against expected structure and data."""
+    warnings: list[str] = []
+
+    # 1. Section check
+    sections = _parse_sections(brief_text)
+    missing = [s for s in _REQUIRED_SECTIONS if s not in sections]
+    if missing:
+        warnings.append(f"Missing sections: {', '.join(missing)}")
+
+    # 2. Truncation check
+    truncated = stop_reason == "max_tokens"
+    if truncated:
+        warnings.append("Response was truncated (hit max_tokens)")
+
+    # 3. Hallucination check
+    hallucinated = detect_hallucinated_exercises(brief_text, valid_exercises)
+    if hallucinated:
+        warnings.append(f"Hallucinated exercises: {', '.join(hallucinated)}")
+
+    # 4. Weight override check (always applied, but don't block on it)
+    _, weight_overrides = apply_weight_overrides(brief_text, engine_targets)
+    if weight_overrides:
+        warnings.append(f"Weight overrides needed for {len(weight_overrides)} exercises")
+
+    is_valid = not missing and not truncated and not hallucinated
+
+    return BriefValidation(
+        is_valid=is_valid,
+        brief_text=brief_text,
+        missing_sections=missing,
+        hallucinated_exercises=hallucinated,
+        weight_overrides=weight_overrides,
+        truncated=truncated,
+        warnings=warnings,
+    )
+
+
+def build_fallback_brief(
+    readiness,  # ReadinessResult
+    session_plan_text: str,
+    body_comp_summary: str,
+    engine_targets: dict[str, dict],
+) -> str:
+    """Build a template-based brief when Claude validation fails twice."""
+    return f"""\
+## Readiness
+
+{readiness.status.value.upper()} -- {readiness.reasoning}
+
+## Today's Session
+
+{session_plan_text}
+
+## Body Recomp Pulse
+
+{body_comp_summary}
+
+## One Coaching Note
+
+Follow the prescribed weights and rep targets above."""
+
+
+def generate_brief(
+    system_prompt: str,
+    user_prompt: str,
+    valid_exercises: list[str],
+    engine_targets: dict[str, dict],
+    readiness,  # ReadinessResult
+    session_plan_text: str,
+    body_comp_summary: str,
+) -> BriefResult:
+    """Generate brief with validation, retry, and fallback.
+
+    Flow:
+    1. Call Claude -> validate -> if valid, apply overrides and return
+    2. If invalid, build stricter prompt with validation feedback, retry
+    3. If still invalid, return template fallback from engine data
+    """
+    # Attempt 1
+    text, stop_reason = call_claude(system_prompt, user_prompt)
+    validation = validate_brief(text, stop_reason, valid_exercises, engine_targets)
+
+    if validation.is_valid:
+        overridden_text, _ = apply_weight_overrides(text, engine_targets)
+        return BriefResult(
+            text=overridden_text,
+            source="claude",
+            validation=validation,
+        )
+
+    # Attempt 2: stricter prompt
+    retry_additions = []
+    if validation.missing_sections:
+        missing_str = ", ".join(validation.missing_sections)
+        retry_additions.append(
+            f"CRITICAL: Your response MUST include these sections: {missing_str}. "
+            "Use the EXACT headers: ## Readiness, ## Today's Session, "
+            "## Body Recomp Pulse, ## One Coaching Note"
+        )
+    if validation.hallucinated_exercises:
+        hallucinated_str = ", ".join(validation.hallucinated_exercises)
+        valid_str = ", ".join(valid_exercises)
+        retry_additions.append(
+            f"CRITICAL: You mentioned exercises not in the user's program: "
+            f"{hallucinated_str}. Use ONLY these exercises: {valid_str}"
+        )
+    if validation.truncated:
+        retry_additions.append(
+            "CRITICAL: Be MORE concise. Each section: 2-3 sentences max. "
+            "One line per exercise."
+        )
+
+    stricter_prompt = user_prompt + "\n\n" + "\n\n".join(retry_additions)
+    text2, stop_reason2 = call_claude(system_prompt, stricter_prompt)
+    validation2 = validate_brief(text2, stop_reason2, valid_exercises, engine_targets)
+
+    if validation2.is_valid:
+        overridden_text2, _ = apply_weight_overrides(text2, engine_targets)
+        return BriefResult(
+            text=overridden_text2,
+            source="claude_retry",
+            validation=validation2,
+        )
+
+    # Fallback: template from engine data
+    return BriefResult(
+        text=build_fallback_brief(readiness, session_plan_text, body_comp_summary, engine_targets),
+        source="fallback",
+        validation=validation2,
+    )
 
 
 # ---------------------------------------------------------------------------
