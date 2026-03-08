@@ -125,13 +125,13 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Prompt includes all biometric data, last 3 sessions, PRs, body comp trends, readiness verdict, and today's plan
   2. Claude response contains exactly 4 sections: Readiness, Today's Session, Body Recomp Pulse, One Coaching Note
-  3. Claude's exercise recommendations reference only exercises in the user's program.json (no invented exercises)
+  3. Claude's exercise recommendations reference only exercises in the user's program (no invented exercises)
   4. Claude's weight/rep targets match the progressive overload numbers computed by the engine (not hallucinated)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 07-01: Prompt builder assembling all data sources
-- [ ] 07-02: Claude API client with response validation
+- [ ] 07-01-PLAN.md — Config-driven Claude settings, prompt enhancements (freshness labels, section headers, engine target constraints)
+- [ ] 07-02-PLAN.md — Response validation (4-section check, hallucination detection, weight override), retry-then-fallback, main.py wiring
 
 ### Phase 8: Email Delivery & Operations
 **Goal**: Morning brief arrives as a well-formatted HTML email at 8:30 AM CST, and pipeline failures produce alert emails
