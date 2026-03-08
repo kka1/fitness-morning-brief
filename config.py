@@ -115,4 +115,10 @@ MAX_WEEKLY_WEIGHT_LOSS_PCT: float = _program.get("max_weekly_weight_loss_pct", 1
 STRONG_CSV_PATH: str = _program.get("strong_csv_path", "strong_export.csv")
 PRS: dict = _program.get("prs", {})
 
+# Claude API configuration (optional in config.yaml — sensible defaults)
+_claude = _program.get("claude", {})
+CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")
+CLAUDE_TEMPERATURE: float = _claude.get("temperature", 0.3)
+CLAUDE_MAX_TOKENS: int = _claude.get("max_tokens", 1000)
+
 FITBIT_TOKEN_FILE: Path = Path(__file__).parent / "token_store.json"

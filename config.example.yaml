@@ -12,6 +12,12 @@ user_profile:
 # Your training goal (used in Claude's system prompt)
 goal: "body recomposition"
 
+# Claude API settings (all optional — sensible defaults if omitted)
+claude:
+  model: "claude-sonnet-4-20250514"
+  temperature: 0.3
+  max_tokens: 1000
+
 # Schedule
 training_days_per_week: 3
 schedule_time_utc: "13:00"  # 7 AM CST = 13:00 UTC
