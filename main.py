@@ -21,6 +21,11 @@ def main() -> None:
         help="Run full pipeline: fetch data, score readiness, call Claude, print brief",
     )
     parser.add_argument(
+        "--email",
+        action="store_true",
+        help="When combined with --brief, send the brief as a formatted HTML email",
+    )
+    parser.add_argument(
         "--sync-workouts",
         action="store_true",
         help="Sync workout data (Hevy -> Strong CSV -> cached) and print summary",
@@ -57,44 +62,228 @@ def main() -> None:
 
     if args.brief:
         from datetime import date, timedelta
-        from data_fetchers import fetch_all_biometrics
+        from data_fetchers import (
+            fetch_all_biometrics,
+            fetch_withings_body_composition,
+            fetch_withings_history,
+        )
         from engine import (
+            analyze_body_composition,
             compute_readiness,
             determine_next_session,
+            determine_today_plan,
+            format_exercise_trends,
+            format_session_history,
+            format_session_plan,
             build_system_prompt,
             build_user_prompt,
-            call_claude,
+            generate_brief,
+        )
+        from workout_store import WorkoutStore
+        from workout_fetchers import sync_workouts
+
+        today = date.today()
+        yesterday = today - timedelta(days=1)
+
+        # Auto-sync workout data before anything else
+        print("\nSyncing workout data...")
+        store = WorkoutStore()
+        sync_result = sync_workouts(store)
+        print(f"Workouts: {sync_result['cached_count']} total ({sync_result['source']}, {sync_result['count']} new)")
+        store.close()
+
+        # Fitbit logs last night's sleep/HRV under today's date
+        print(f"\nFetching biometrics for {today}...")
+        bio = fetch_all_biometrics(today)
+
+        # Fetch Withings body composition (use yesterday — scale data posts with a delay)
+        print("Fetching Withings body composition...")
+        body_comp_latest = fetch_withings_body_composition(yesterday)
+        body_comp_history = fetch_withings_history(days=14, target_date=yesterday)
+        body_comp_analysis = analyze_body_composition(
+            body_comp_history,
+            threshold_pct=config.MAX_WEEKLY_WEIGHT_LOSS_PCT,
         )
 
-        yesterday = date.today() - timedelta(days=1)
-        print(f"\nFetching biometrics for {yesterday}...")
-        bio = fetch_all_biometrics(yesterday)
+        if body_comp_latest.weight_kg is not None:
+            weight_lbs = round(body_comp_latest.weight_kg * 2.20462, 1)
+            print(f"Weight: {body_comp_latest.weight_kg}kg ({weight_lbs}lb)")
+            if body_comp_latest.fat_pct is not None:
+                print(f"Body fat: {body_comp_latest.fat_pct}%")
+            if body_comp_latest.muscle_kg is not None:
+                print(f"Muscle mass: {body_comp_latest.muscle_kg}kg")
+        else:
+            print("No Withings data available")
 
-        # Readiness — no history storage yet, so single-value baseline
-        hrv_history = [bio.hrv_rmssd] if bio.hrv_rmssd is not None else []
-        readiness = compute_readiness(bio.hrv_rmssd, hrv_history)
-        print(f"Readiness: {readiness['status'].upper()} — {readiness['note']}")
+        # Store today's biometrics and query HRV history from DB
+        store = WorkoutStore()  # reopen after sync
+        store.store_biometrics(
+            date_str=str(today),
+            hrv_rmssd=bio.hrv_rmssd,
+            resting_hr=bio.resting_hr,
+            sleep_quality_score=getattr(bio, 'sleep_quality_score', None),
+        )
+        hrv_history = store.get_hrv_history(config.HRV_BASELINE_DAYS)
+        if len(hrv_history) < config.HRV_BASELINE_DAYS:
+            print(f"HRV baseline: building (day {len(hrv_history)}/{config.HRV_BASELINE_DAYS})")
 
-        # Determine next session (no tracking of last session yet — start at first)
-        next_session = determine_next_session(None, config.SESSIONS)
+        readiness = compute_readiness(
+            bio.hrv_rmssd, hrv_history,
+            sleep_hours=getattr(bio, 'sleep_hours', None),
+            sleep_efficiency=getattr(bio, 'sleep_efficiency', None),
+        )
+        print(f"Readiness: {readiness.status.value.upper()} — {readiness.reasoning}")
+
+        # Determine next session and get workout history from DB
+        last_info = store.get_last_session_info()
+        last_sessions = store.get_last_sessions(3)
+        if last_info:
+            print(f"Last workout: {last_info['title']} on {last_info['start_date']}")
+            days_since_last = (today - last_info['start_date']).days
+            next_session = determine_next_session(
+                last_info.get("session_key"), config.SESSIONS
+            )
+        else:
+            print("No workout history — starting at session 1")
+            days_since_last = None
+            next_session = determine_next_session(None, config.SESSIONS)
+
+        # Look up last-used weights for each exercise in today's plan
+        # Returns {name: {"weight_lbs": float|None, "reps": int|None, "sets": int}}
+        last_weights = {}
+        if next_session:
+            for ex in next_session["session"]["exercises"]:
+                name = ex["name"]
+                sets_data = store.get_last_exercise_sets(name, n_sessions=1)
+                if sets_data and sets_data[0]["sets"]:
+                    exercise_sets = sets_data[0]["sets"]
+                    weighted = [s for s in exercise_sets if s.weight_kg is not None]
+                    if weighted:
+                        best = max(weighted, key=lambda s: s.weight_kg)
+                        last_weights[name] = {
+                            "weight_lbs": round(best.weight_kg * 2.20462, 1),
+                            "reps": best.reps,
+                            "sets": len([s for s in exercise_sets if s.set_type == "normal"]) or len(exercise_sets),
+                        }
+                    else:
+                        repped = [s for s in exercise_sets if s.reps]
+                        if repped:
+                            best_reps = max(s.reps for s in repped)
+                            last_weights[name] = {
+                                "weight_lbs": None,
+                                "reps": best_reps,
+                                "sets": len(exercise_sets),
+                            }
+
+        # Build valid exercises list for hallucination detection
+        valid_exercises = []
+        if next_session:
+            valid_exercises = [ex["name"] for ex in next_session["session"]["exercises"]]
+
+        # Build exercise trend strings for today's session
+        exercise_trends_text = None
+        if next_session:
+            exercise_trends_text = format_exercise_trends(valid_exercises, store)
+
+        store.close()
+        sessions_history = format_session_history(last_sessions)
         print(f"Next session: {next_session['session_key']} — {next_session['session']['name']}")
 
-        # Build prompts
-        system_prompt = build_system_prompt()
-        user_prompt = build_user_prompt(
-            bio=bio,
-            readiness=readiness,
-            sessions_history=None,  # Strong CSV parser not built yet
-            prs=config.PRS,
-            next_session=next_session,
-            days_since_last=None,  # No tracking yet
+        # Inject body comp into bio for the prompt builder
+        # (bio is frozen, so we pass body comp data separately via avg_weight etc.)
+        bio_dict = bio.to_dict()
+        bio_dict["weight_kg"] = body_comp_latest.weight_kg
+        bio_dict["fat_pct"] = body_comp_latest.fat_pct
+        bio_dict["muscle_kg"] = body_comp_latest.muscle_kg
+        if body_comp_analysis.weight_trend.current_avg is not None:
+            bio_dict["avg_weight"] = body_comp_analysis.weight_trend.current_avg
+
+        # Build a simple namespace so build_user_prompt can use getattr
+        class _BioWithBodyComp:
+            pass
+        enriched_bio = _BioWithBodyComp()
+        for k, v in bio_dict.items():
+            setattr(enriched_bio, k, v)
+
+        # Build body comp summary for fallback brief
+        body_comp_summary = ""
+        if body_comp_analysis:
+            parts = []
+            wt = body_comp_analysis.weight_trend
+            if wt.current_avg is not None:
+                parts.append(f"Weight: {wt.current_avg}kg avg, {wt.direction} trend")
+            ft = body_comp_analysis.fat_trend
+            if ft.current_avg is not None:
+                parts.append(f"Body fat: {ft.current_avg}% avg, {ft.direction} trend")
+            mt = body_comp_analysis.muscle_trend
+            if mt.current_avg is not None:
+                parts.append(f"Muscle: {mt.current_avg}kg avg, {mt.direction} trend")
+            if body_comp_analysis.alerts:
+                parts.extend(a.message for a in body_comp_analysis.alerts)
+            body_comp_summary = "\n".join(parts) if parts else "No body composition data available"
+        else:
+            body_comp_summary = "No body composition data available"
+
+        # Build session plan text for fallback brief
+        session_plan_text = format_session_plan(
+            next_session, readiness_status=readiness.status.value, last_weights=last_weights
         )
 
-        print("\nCalling Claude API...\n")
-        brief = call_claude(system_prompt, user_prompt)
+        # Build prompts
+        system_prompt = build_system_prompt(readiness_status=readiness.status.value)
+        user_prompt = build_user_prompt(
+            bio=enriched_bio,
+            readiness=readiness,
+            sessions_history=sessions_history,
+            prs=config.PRS,
+            next_session=next_session,
+            days_since_last=days_since_last,
+            last_weights=last_weights,
+            exercise_trends=exercise_trends_text,
+            body_comp_measured_date=yesterday,
+            body_comp_analysis=body_comp_analysis,
+            session_exercises=valid_exercises,
+        )
+
+        print("\nGenerating brief...\n")
+        result = generate_brief(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            valid_exercises=valid_exercises,
+            engine_targets=last_weights,
+            readiness=readiness,
+            session_plan_text=session_plan_text,
+            body_comp_summary=body_comp_summary,
+        )
+        brief = result.text
+        print(f"Brief source: {result.source}")
+        if result.validation and result.validation.weight_overrides:
+            print(f"Weight overrides applied: {len(result.validation.weight_overrides)}")
         print("=" * 60)
         print(brief)
         print("=" * 60)
+
+        if args.email:
+            from mailer import format_brief_html, send_brief
+
+            print("\nFormatting and sending email...")
+            html = format_brief_html(
+                brief, readiness,
+                bio=enriched_bio,
+                body_comp=body_comp_analysis,
+            )
+            today_label = date.today().strftime("%A, %B %-d")
+            subject = f"🏋️ Your Morning Training Brief — {today_label}"
+            ok = send_brief(
+                subject=subject,
+                html_body=html,
+                plain_text=brief,
+                to=config.EMAIL_ADDRESS,
+            )
+            if ok:
+                print(f"Email sent to {config.EMAIL_ADDRESS}")
+            else:
+                print("Email send failed. Check errors above.")
         return
 
     if args.sync_workouts:
