@@ -781,41 +781,289 @@ def compute_overload_targets(
 # 3. System prompt
 # ---------------------------------------------------------------------------
 
-def build_system_prompt() -> str:
-    """Build the Claude system prompt from config."""
+def build_system_prompt(readiness_status: str = "green") -> str:
+    """Build the Claude system prompt from config.
+
+    Args:
+        readiness_status: "green", "yellow", or "red" — adjusts loading advice.
+    """
     p = config.USER_PROFILE
-    return (
-        "You are a personal strength and body recomposition coach.\n"
+    base = (
+        "You are an aggressive but evidence-based strength and body recomposition coach.\n"
         f"The user is a {p.get('age', 'unknown')}-year-old {p.get('gender', 'unknown')}, "
         f"{p.get('height_cm', 'unknown')}cm tall, {p.get('training_experience', 'unknown')} lifter.\n"
         f"They train {config.TRAINING_DAYS_PER_WEEK}x/week full body. "
         f"Their goal is {config.GOAL}.\n"
-        "You will receive today's biometric data and recent workout history.\n"
-        "Tailor your advice to their age, sex, and experience level (e.g., recovery "
-        "expectations, realistic rate of muscle gain, appropriate loading).\n"
-        "Respond with a structured morning brief: readiness assessment, exact workout "
-        "prescription (or rest day recommendation), progressive overload targets per "
-        "exercise, and one body recomp insight based on the weight/fat trend.\n"
-        "Be direct and specific. No fluff."
+        "You will receive today's biometric data, recent workout history with per-exercise "
+        "progression advice, and body composition data.\n"
+        "Tailor your advice to their age, sex, and experience level.\n"
+        "\n"
+        "COACHING PHILOSOPHY:\n"
+        "- Body recomp requires aggressive protein, sufficient training stimulus, "
+        "and precise calorie cycling. Do NOT play it safe.\n"
+        "- Sleep quality score >85 means excellent recovery — push training stimulus "
+        "even if HRV is yellow. Only back off when BOTH sleep and HRV are poor.\n"
+        "- A single data point is noise — always reference week-over-week trends "
+        "when discussing weight, body fat, or strength progression.\n"
     )
+
+    exercise_rules = (
+        "\n"
+        "EXERCISE PRESCRIPTION RULES:\n"
+        "- The TODAY'S PLAN section includes per-exercise progression advice based on "
+        "actual logged performance. FOLLOW these recommendations exactly.\n"
+        "- Exercises marked INCREASE: the user hit the top of the rep range — "
+        "prescribe the new weight shown.\n"
+        "- Exercises marked 'repeat': the user hasn't hit the top of the range — "
+        "prescribe the SAME weight with a specific rep TARGET (not a range).\n"
+        "- For EVERY exercise, include a forward-looking cue: what triggers the "
+        "next increase. E.g., 'Hip Thrust: 255lb x10 — if you hit 10 clean, go to 260lb next session.'\n"
+        "- With only 1-2 sets, be PRECISE with rep targets (not wide ranges).\n"
+        "- ONLY reference exercises listed in TODAY'S PLAN. Do NOT suggest substitutions or additional exercises.\n"
+    )
+
+    if readiness_status == "green":
+        loading = (
+            "Respond with a structured morning brief: readiness assessment, workout "
+            "prescription following the per-exercise progression in TODAY'S PLAN, "
+            "and one body recomp insight referencing week-over-week trends.\n"
+        )
+    elif readiness_status == "yellow":
+        loading = (
+            "Respond with a structured morning brief: readiness assessment, workout "
+            "prescription at the weights shown in TODAY'S PLAN.\n"
+            "VOLUME RULES FOR YELLOW: Check the sleep quality score. "
+            "If sleep score >= 85: keep 2-3 working sets on main compounds "
+            "(rows, hip thrusts, squats, presses, pull-ups), 1-2 sets on accessories. "
+            "If sleep score < 85: reduce to 1-2 sets across the board.\n"
+            "Do NOT increase weights. Maintain loads and focus on quality reps.\n"
+            "Include one body recomp insight referencing week-over-week trends.\n"
+        )
+    else:  # red
+        loading = (
+            "Respond with a structured morning brief: readiness assessment, and either a "
+            "DELOAD session (weights shown in TODAY'S PLAN) or full rest day.\n"
+            "Include one body recomp insight referencing week-over-week trends.\n"
+        )
+
+    section_format = (
+        "\n"
+        "RESPONSE FORMAT -- use these EXACT section headers:\n"
+        "## Readiness\n"
+        "## Today's Session\n"
+        "## Body Recomp Pulse\n"
+        "## One Coaching Note\n"
+        "Do NOT rename, reorder, or omit any section.\n"
+    )
+
+    return base + loading + exercise_rules + section_format + "Be direct and specific. No fluff."
 
 
 # ---------------------------------------------------------------------------
 # 4. User prompt
 # ---------------------------------------------------------------------------
 
-def _format_session_plan(next_session: dict | None) -> str:
-    """Format the next session for the prompt, or indicate rest day."""
+def _parse_rep_range(rep_range: str) -> tuple[int | None, int | None]:
+    """Parse '8-10' into (8, 10), or '60s' into (60, 60), etc."""
+    rep_range = rep_range.strip().rstrip("s")
+    if "-" in rep_range:
+        parts = rep_range.split("-")
+        try:
+            return int(parts[0]), int(parts[1])
+        except ValueError:
+            return None, None
+    try:
+        v = int(rep_range)
+        return v, v
+    except ValueError:
+        return None, None
+
+
+def _per_exercise_advice(
+    ex: dict,
+    prev: dict | None,
+    readiness_status: str,
+) -> str:
+    """Generate per-exercise prescription based on last performance and readiness.
+
+    Args:
+        ex: Exercise config dict with name, sets, rep_range, progression_lbs.
+        prev: Dict with weight_lbs, reps, sets from last session. None if no history.
+        readiness_status: "green", "yellow", or "red".
+
+    Returns:
+        Formatted string like "2x8-10 @ 85lb (increase weight +5lb — hit 10 reps last time)"
+    """
+    name = ex["name"]
+    sets = ex["sets"]
+    rep_range = ex["rep_range"]
+    _, top_reps = _parse_rep_range(rep_range)
+    prog_lbs = ex.get("progression_lbs")
+    prog_str = ex.get("progression", "")
+
+    if prev is None:
+        return f"  - {name}: {sets}x{rep_range} (no previous data — start conservative)"
+
+    w = prev.get("weight_lbs")
+    r = prev.get("reps")
+    w_str = f"{w}lb" if w else "bodyweight"
+    r_str = f"x{r}" if r else ""
+
+    if readiness_status in ("yellow", "red"):
+        if readiness_status == "red" and w:
+            deload_w = round(w * 0.7, 1)
+            return f"  - {name}: {sets}x{rep_range} @ {deload_w}lb (deload — last: {w_str}{r_str})"
+        return f"  - {name}: {sets}x{rep_range} @ {w_str} (maintain — last: {w_str}{r_str})"
+
+    # Green day — per-exercise progression logic
+    if top_reps is not None and r is not None and r >= top_reps:
+        # Hit top of rep range — ready to increase weight
+        if prog_lbs and w:
+            new_w = round(w + prog_lbs, 1)
+            return f"  - {name}: {sets}x{rep_range} @ {new_w}lb (INCREASE — hit {r} reps at {w_str})"
+        elif prog_str:
+            return f"  - {name}: {sets}x{rep_range} ({prog_str} — hit {r} reps at {w_str})"
+        else:
+            return f"  - {name}: {sets}x{rep_range} @ {w_str} (increase — hit top of range)"
+    else:
+        # Didn't hit top of range — repeat same weight, aim for more reps
+        return f"  - {name}: {sets}x{rep_range} @ {w_str} (repeat — last: {r} reps, aim for {top_reps})"
+
+
+def format_session_plan(
+    next_session: dict | None,
+    readiness_status: str = "green",
+    last_weights: dict | None = None,
+) -> str:
+    """Format the next session for the prompt with per-exercise progression advice.
+
+    Args:
+        next_session: Session dict with session_key and session data.
+        readiness_status: "green", "yellow", or "red".
+        last_weights: Dict of {exercise_name: {weight_lbs, reps, sets}}.
+    """
     if next_session is None:
         return "Rest day"
 
     key = next_session["session_key"]
     session = next_session["session"]
-    lines = [f"Session {key}: {session['name']}"]
+    lw = last_weights or {}
+
+    if readiness_status == "green":
+        header = f"Session {key}: {session['name']}"
+    elif readiness_status == "yellow":
+        header = f"Session {key}: {session['name']} — MAINTENANCE (no progression today)"
+    else:
+        header = f"Session {key}: {session['name']} — DELOAD (reduce to ~70% weight)"
+
+    lines = [header]
     for ex in session["exercises"]:
-        prog = ex.get("progression_lbs")
-        prog_str = f"+{prog}lb" if prog is not None else ex.get("progression", "?")
-        lines.append(f"  - {ex['name']}: {ex['sets']}x{ex['rep_range']} ({prog_str})")
+        prev = lw.get(ex["name"])
+        lines.append(_per_exercise_advice(ex, prev, readiness_status))
+
+    return "\n".join(lines)
+
+
+def format_session_history(sessions) -> str:
+    """Format last N WorkoutSession objects into prompt text.
+
+    Groups sets by exercise, shows best set (heaviest weight) per exercise.
+    """
+    if not sessions:
+        return "No workout history available yet"
+
+    lines = []
+    for session in sessions:
+        session_date = session.start_time.strftime("%Y-%m-%d")
+        dur = ""
+        if session.duration_seconds:
+            mins = session.duration_seconds // 60
+            dur = f" ({mins}min)"
+        lines.append(f"{session_date} | {session.title}{dur}")
+
+        # Group sets by exercise name, preserving order
+        exercises: dict[str, list] = {}
+        for s in session.exercises:
+            exercises.setdefault(s.exercise_name, []).append(s)
+
+        for ex_name, sets in exercises.items():
+            # Find best set by weight
+            weighted = [s for s in sets if s.weight_kg is not None]
+            if weighted:
+                best = max(weighted, key=lambda s: s.weight_kg)
+                lbs = round(best.weight_kg * 2.20462, 1) if best.weight_kg else "?"
+                reps_str = f"x{best.reps}" if best.reps else ""
+                lines.append(
+                    f"  - {ex_name}: {len(sets)} sets, best {lbs}lb{reps_str}"
+                )
+            else:
+                # Bodyweight or timed exercises
+                timed = [s for s in sets if s.duration_seconds]
+                repped = [s for s in sets if s.reps]
+                if timed:
+                    best_dur = max(s.duration_seconds for s in timed)
+                    lines.append(f"  - {ex_name}: {len(sets)} sets, best {best_dur}s")
+                elif repped:
+                    best_reps = max(s.reps for s in repped)
+                    lines.append(f"  - {ex_name}: {len(sets)} sets, best {best_reps} reps")
+                else:
+                    lines.append(f"  - {ex_name}: {len(sets)} sets")
+
+        lines.append("")  # blank line between sessions
+
+    return "\n".join(lines).strip()
+
+
+def format_exercise_trends(exercise_names: list[str], store) -> str:
+    """Build multi-session trend strings for each exercise.
+
+    For each exercise, queries the last 3 sessions via
+    store.get_exercise_attempt_history() and formats as:
+      "Hip Thrust: 245lb x8 -> 250lb x8 -> 255lb x10 (trending up)"
+
+    Args:
+        exercise_names: List of exercise names to query.
+        store: WorkoutStore instance.
+
+    Returns:
+        Formatted trend text, one line per exercise with data.
+    """
+    lines = []
+    for name in exercise_names:
+        history = store.get_exercise_attempt_history(name, n_attempts=3)
+        if not history:
+            continue
+
+        # history is most-recent-first; reverse to chronological
+        history = list(reversed(history))
+
+        entries = []
+        for h in history:
+            w_lbs = round(h["best_weight_kg"] * 2.20462, 1) if h["best_weight_kg"] else None
+            reps = h["best_reps"]
+            if w_lbs:
+                entries.append(f"{w_lbs}lb x{reps}")
+            elif reps:
+                entries.append(f"x{reps}")
+
+        if len(entries) < 2:
+            continue
+
+        # Determine trend direction by comparing first and last volume
+        first_vol = history[0]["volume"] or 0
+        last_vol = history[-1]["volume"] or 0
+        if last_vol > first_vol * 1.02:
+            direction = "trending up"
+        elif last_vol < first_vol * 0.98:
+            direction = "trending down"
+        else:
+            direction = "flat"
+
+        trend_str = " -> ".join(entries)
+        lines.append(f"  {name}: {trend_str} ({direction})")
+
+    if not lines:
+        return "No multi-session trend data yet"
     return "\n".join(lines)
 
 
@@ -833,11 +1081,23 @@ def _format_prs(prs: dict) -> str:
     return "\n".join(lines)
 
 
-def _val(v, unit: str = "") -> str:
-    """Format a value for the prompt, showing 'N/A' if None."""
+def _val(v, unit: str = "", missing: str = "unavailable") -> str:
+    """Format a value for the prompt, showing 'unavailable' if None."""
     if v is None:
-        return "N/A"
+        return missing
     return f"{v}{unit}"
+
+
+def _freshness_label(value, unit: str, measured_date=None, today=None) -> str:
+    """Format a value with freshness info for the prompt."""
+    if value is None:
+        return "unavailable"
+    label = f"{value}{unit}"
+    if measured_date and today:
+        days_ago = (today - measured_date).days
+        if days_ago > 0:
+            label += f" (measured {days_ago} day{'s' if days_ago != 1 else ''} ago)"
+    return label
 
 
 def build_user_prompt(
@@ -847,10 +1107,16 @@ def build_user_prompt(
     prs: dict,
     next_session: dict | None,
     days_since_last: int | None,
+    last_weights: dict | None = None,
+    exercise_trends: str | None = None,
+    body_comp_measured_date: "date | None" = None,
+    body_comp_analysis=None,
+    session_exercises: "list[str] | None" = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template."""
     p = config.USER_PROFILE
-    today = date.today().strftime("%A, %B %d, %Y")
+    today_date = date.today()
+    today = today_date.strftime("%A, %B %d, %Y")
 
     # Weight conversion
     weight_kg = getattr(bio, "weight_kg", None)
@@ -872,30 +1138,81 @@ def build_user_prompt(
     days_str = _val(days_since_last) if days_since_last is not None else "unknown"
 
     sessions_text = sessions_history or "No workout history available yet"
-    prs_text = _format_prs(prs)
-    plan_text = _format_session_plan(next_session)
+    plan_text = format_session_plan(next_session, readiness_status=hrv_status, last_weights=last_weights)
+
+    # Add engine target hard constraint
+    plan_text += (
+        "\n\nIMPORTANT: The weights and reps above are computed by the progression engine. "
+        "Use these EXACT numbers in your recommendations. Your job is to explain WHY these "
+        "targets make sense, not to change them."
+    )
+
+    # Only include PRs on green days — on yellow/red they tempt Claude to push
+    prs_section = ""
+    if hrv_status == "green":
+        # Filter PRs to only exercises in today's session (per locked decision)
+        filtered_prs = prs
+        if session_exercises:
+            filtered_prs = {}
+            for pr_key, pr_val in prs.items():
+                pr_lower = pr_key.lower()
+                for ex in session_exercises:
+                    if ex.lower() in pr_lower or pr_lower in ex.lower():
+                        filtered_prs[pr_key] = pr_val
+                        break
+        prs_text = _format_prs(filtered_prs)
+        prs_section = f"\nTOP LIFTS (all-time PRs)\n{prs_text}\n"
+
+    # Body comp with freshness labels
+    weight_label = _freshness_label(weight_kg, "kg", body_comp_measured_date, today_date)
+    weight_lbs_label = _freshness_label(weight_lbs, "lb", body_comp_measured_date, today_date)
+    fat_label = _freshness_label(fat_pct, "%", body_comp_measured_date, today_date)
+    muscle_label = _freshness_label(muscle_kg, "kg", body_comp_measured_date, today_date)
+
+    # Body comp trends section (from Phase 5 analysis)
+    body_comp_trends = ""
+    if body_comp_analysis is not None:
+        trend_lines = ["BODY COMPOSITION TRENDS"]
+        wt = getattr(body_comp_analysis, "weight_trend", None)
+        ft = getattr(body_comp_analysis, "fat_trend", None)
+        mt = getattr(body_comp_analysis, "muscle_trend", None)
+        if wt:
+            rate = getattr(wt, "weekly_rate", None)
+            direction = getattr(wt, "direction", "unknown")
+            rate_str = f" ({rate}/week)" if rate is not None else ""
+            trend_lines.append(f"- Weight trend: {direction}{rate_str}")
+        if ft:
+            trend_lines.append(f"- Fat trend: {getattr(ft, 'direction', 'unknown')}")
+        if mt:
+            trend_lines.append(f"- Muscle trend: {getattr(mt, 'direction', 'unknown')}")
+        alerts = getattr(body_comp_analysis, "alerts", [])
+        for alert in alerts:
+            msg = getattr(alert, "message", str(alert))
+            trend_lines.append(f"- ALERT: {msg}")
+        body_comp_trends = "\n" + "\n".join(trend_lines) + "\n"
 
     return f"""\
 Today's date: {today}
 Days since last workout: {days_str}
 
 PROFILE
-- Age: {p.get('age', 'N/A')}, Gender: {p.get('gender', 'N/A')}, Height: {p.get('height_cm', 'N/A')}cm
-- Training experience: {p.get('training_experience', 'N/A')}
+- Age: {p.get('age', 'unknown')}, Gender: {p.get('gender', 'unknown')}, Height: {p.get('height_cm', 'unknown')}cm
+- Training experience: {p.get('training_experience', 'unknown')}
 
 BIOMETRICS
 - HRV: {_val(hrv_today, 'ms')} (14-day avg: {_val(hrv_avg, 'ms')}) -> {hrv_status}
 - Resting HR: {_val(getattr(bio, 'resting_hr', None), ' bpm')}
-- Sleep: {_val(getattr(bio, 'sleep_hours', None), 'h')}, efficiency {_val(getattr(bio, 'sleep_efficiency', None), '%')}
-- Weight: {_val(weight_kg, 'kg')} ({_val(weight_lbs, 'lb')}), 7-day avg: {_val(avg_weight)}
-- Body fat: {_val(fat_pct, '%')}, Muscle mass: {_val(muscle_kg, 'kg')}
-
+- Sleep: {_val(getattr(bio, 'sleep_hours', None), 'h')}, efficiency {_val(getattr(bio, 'sleep_efficiency', None), '%')}, quality score {_val(getattr(bio, 'sleep_quality_score', None), '/100')}
+- Sleep stages: deep {_val(getattr(bio, 'deep_minutes', None), 'min')}, REM {_val(getattr(bio, 'rem_minutes', None), 'min')}, light {_val(getattr(bio, 'light_minutes', None), 'min')}, wake {_val(getattr(bio, 'wake_minutes', None), 'min')}
+- Weight: {weight_label} ({weight_lbs_label}), 7-day avg: {_val(avg_weight)}
+- Body fat: {fat_label}, Muscle mass: {muscle_label}
+{body_comp_trends}
 LAST 3 SESSIONS
 {sessions_text}
 
-TOP LIFTS (all-time PRs)
-{prs_text}
-
+EXERCISE TRENDS (last 3 sessions per exercise)
+{exercise_trends or "No multi-session trend data yet"}
+{prs_section}
 TODAY'S PLAN
 {plan_text}
 
@@ -906,18 +1223,23 @@ Please give me today's morning brief."""
 # 5. Claude API call
 # ---------------------------------------------------------------------------
 
-def call_claude(system_prompt: str, user_prompt: str) -> str:
-    """Call the Claude API and return the response text."""
+def call_claude(system_prompt: str, user_prompt: str) -> tuple[str, str]:
+    """Call the Claude API and return (response_text, stop_reason).
+
+    stop_reason is 'end_turn' for normal completion or 'max_tokens' if truncated.
+    Uses model, temperature, and max_tokens from config.yaml (via config.py).
+    """
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
 
     message = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=1000,
+        model=config.CLAUDE_MODEL,
+        max_tokens=config.CLAUDE_MAX_TOKENS,
+        temperature=config.CLAUDE_TEMPERATURE,
         system=system_prompt,
         messages=[{"role": "user", "content": user_prompt}],
     )
 
-    return message.content[0].text
+    return message.content[0].text, message.stop_reason
 
 
 # ---------------------------------------------------------------------------
