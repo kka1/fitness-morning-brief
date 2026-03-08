@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Workout Data Integration** - Ingest workout history from Hevy API and Strong CSV fallback, store in SQLite
 - [x] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
 - [x] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
-- [ ] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
+- [x] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [ ] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
 - [ ] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
 
@@ -130,8 +130,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Config-driven Claude settings, prompt enhancements (freshness labels, section headers, engine target constraints)
-- [ ] 07-02-PLAN.md — Response validation (4-section check, hallucination detection, weight override), retry-then-fallback, main.py wiring
+- [x] 07-01-PLAN.md — Config-driven Claude settings, prompt enhancements (freshness labels, section headers, engine target constraints)
+- [x] 07-02-PLAN.md — Response validation (4-section check, hallucination detection, weight override), retry-then-fallback, main.py wiring
 
 ### Phase 8: Email Delivery & Operations
 **Goal**: Morning brief arrives as a well-formatted HTML email at 8:30 AM CST, and pipeline failures produce alert emails
@@ -179,6 +179,6 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 4. Workout Data Integration | 3/3 | Complete | 2026-03-05 |
 | 5. Body Composition Analysis | 1/1 | Complete | 2026-03-05 |
 | 6. Readiness & Coaching Engine | 3/3 | Complete | 2026-03-05 |
-| 7. AI Brief Generation | 0/2 | Not started | - |
+| 7. AI Brief Generation | 2/2 | Complete | 2026-03-08 |
 | 8. Email Delivery & Operations | 0/3 | Not started | - |
 | 9. Graceful Degradation & End-to-End | 0/2 | Not started | - |

@@ -33,9 +33,9 @@
 
 ### AI Brief
 
-- [ ] **AI-01**: Pipeline builds structured prompt with all biometric, workout, and body comp data and sends to Claude API (claude-sonnet-4-20250514)
-- [ ] **AI-02**: Claude response includes 4 sections: Readiness verdict, Today's Session (or rest day rec), Body Recomp Pulse, One Coaching Note
-- [ ] **AI-03**: Prompt pins Claude to specific numbers from the data and constrains exercises to user's program
+- [x] **AI-01**: Pipeline builds structured prompt with all biometric, workout, and body comp data and sends to Claude API (claude-sonnet-4-20250514)
+- [x] **AI-02**: Claude response includes 4 sections: Readiness verdict, Today's Session (or rest day rec), Body Recomp Pulse, One Coaching Note
+- [x] **AI-03**: Prompt pins Claude to specific numbers from the data and constrains exercises to user's program
 
 ### Delivery & Operations
 
@@ -124,9 +124,9 @@
 | COACH-05 | Phase 6 | Complete |
 | BODY-01 | Phase 5 | Complete |
 | BODY-02 | Phase 5 | Complete |
-| AI-01 | Phase 7 | Pending |
-| AI-02 | Phase 7 | Pending |
-| AI-03 | Phase 7 | Pending |
+| AI-01 | Phase 7 | Complete |
+| AI-02 | Phase 7 | Complete |
+| AI-03 | Phase 7 | Complete |
 | OPS-01 | Phase 8 | Pending |
 | OPS-02 | Phase 9 | Pending |
 | OPS-03 | Phase 3 | Complete |
