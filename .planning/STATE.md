@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 6 (Readiness & Coaching Engine) complete. Ready for Phase 7.
+**Current focus:** Phase 7 (AI Brief Generation) in progress.
 
 ## Current Position
 
-Phase: 6 of 9 (Readiness & Coaching Engine)
-Plan: 3 of 3 in current phase (06-01, 06-02, 06-03 complete)
-Status: Phase complete — verified (5/5 must-haves)
-Last activity: 2026-03-05 -- Completed 06-03-PLAN.md (Session Rotation & Progressive Overload)
+Phase: 7 of 9 (AI Brief Generation)
+Plan: 1 of 2 in current phase (07-01 complete)
+Status: In progress
+Last activity: 2026-03-08 -- Completed 07-01-PLAN.md (Prompt Enhancement & Config)
 
-Progress: [████████░░] 74%
+Progress: [████████░░] 79%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
+- Total plans completed: 15
 - Average duration: -
 - Total execution time: -
 
@@ -33,9 +33,10 @@ Progress: [████████░░] 74%
 | 4 | 3/3 | - | - |
 | 5 | 1/1 | ~2min | ~2min |
 | 6 | 3/3 | ~10min | ~3.3min |
+| 7 | 1/2 | ~2min | ~2min |
 
 **Recent Trend:**
-- Last 5 plans: 02-04 ✓, 05-01 ✓, 06-01 ✓, 06-02 ✓, 06-03 ✓
+- Last 5 plans: 05-01 ✓, 06-01 ✓, 06-02 ✓, 06-03 ✓, 07-01 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -84,6 +85,11 @@ Recent decisions affecting current work:
 - [06-03]: Bodyweight exercises (progression: "+1 rep") handled with increment_lbs=0, skip weight-based overload
 - [06-03]: Stall detection uses weight comparison across 3 sessions (not volume), triggers 10% auto-deload
 - [06-03]: determine_next_session() kept for backward compatibility; determine_today_plan() is the upgrade
+- [07-01]: Claude config section is fully optional with defaults -- existing config.yaml files work without modification
+- [07-01]: call_claude() returns (text, stop_reason) tuple -- callers updated in Plan 02
+- [07-01]: Removed ## Daily Targets section from system prompt -- locked to 4 sections only
+- [07-01]: Missing data labeled 'unavailable' instead of 'N/A' for Claude to skip gracefully
+- [07-01]: PRs filtered to today's session exercises to keep prompt focused
 
 ### Pending Todos
 
@@ -96,6 +102,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05
-Stopped at: Completed 06-03-PLAN.md -- Phase 6 complete. SessionPlan + ExerciseTarget dataclasses, determine_today_plan() with rest day enforcement and session rotation, compute_overload_targets() with stall detection and auto-deload. Ready for Phase 7 (prompt builder + pipeline wiring).
+Last session: 2026-03-08
+Stopped at: Completed 07-01-PLAN.md -- Config-driven Claude API, enhanced prompts with 4-section format, freshness labels, PR filtering, engine target hard constraints. Ready for 07-02 (pipeline wiring + validation).
 Resume file: None
