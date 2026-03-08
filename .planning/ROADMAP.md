@@ -143,12 +143,12 @@ Plans:
   3. If the pipeline crashes, an error notification email is sent with the traceback
   4. All pipeline operations (fetches, token refreshes, Claude calls, email sends, errors) are logged to a rotating log file
   5. Cron/launchd entry runs the pipeline at 8:30 AM CST (14:30 UTC) daily
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 08-01: Gmail API HTML email sender
-- [ ] 08-02: Failure notification, logging, and dry-run flag
-- [ ] 08-03: Cron/launchd scheduling setup
+- [ ] 08-01-PLAN.md — SMTP sender with Gmail App Password, config updates, error alert function
+- [ ] 08-02-PLAN.md — Structured logging, pipeline error handling, enhanced dry-run
+- [ ] 08-03-PLAN.md — launchd plist setup script for daily scheduling
 
 ### Phase 9: Graceful Degradation & End-to-End
 **Goal**: Pipeline sends a useful brief even when data sources are partially unavailable, and the full pipeline works end-to-end
