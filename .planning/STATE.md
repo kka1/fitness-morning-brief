@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 8 (Email Delivery & Operations) -- Plan 01 complete, continuing with Plan 02.
+**Current focus:** Phase 8 (Email Delivery & Operations) -- Plan 02 complete, continuing with Plan 03.
 
 ## Current Position
 
 Phase: 8 of 9 (Email Delivery & Operations)
-Plan: 1 of 3 in current phase (08-01 complete)
+Plan: 2 of 3 in current phase (08-01, 08-02 complete)
 Status: In progress
-Last activity: 2026-03-08 -- Completed 08-01-PLAN.md (SMTP Email Sender)
+Last activity: 2026-03-08 -- Completed 08-02-PLAN.md (Pipeline Logging & Error Handling)
 
-Progress: [████████░░] 85%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 17
+- Total plans completed: 18
 - Average duration: -
 - Total execution time: -
 
@@ -34,10 +34,10 @@ Progress: [████████░░] 85%
 | 5 | 1/1 | ~2min | ~2min |
 | 6 | 3/3 | ~10min | ~3.3min |
 | 7 | 2/2 | ~5min | ~2.5min |
-| 8 | 1/3 | ~2min | ~2min |
+| 8 | 2/3 | ~5min | ~2.5min |
 
 **Recent Trend:**
-- Last 5 plans: 06-03 ✓, 07-01 ✓, 07-02 ✓, 08-01 ✓
+- Last 5 plans: 07-01 ✓, 07-02 ✓, 08-01 ✓, 08-02 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -98,6 +98,10 @@ Recent decisions affecting current work:
 - [08-01]: SMTP_SSL port 465 chosen over STARTTLS port 587 (simpler, TLS from start)
 - [08-01]: GMAIL_APP_PASSWORD optional in config.py (empty string default) so existing setups don't break
 - [08-01]: send_brief_smtp reads password from config module, not as parameter
+- [08-02]: Logger namespace "fitness_brief" shared between main.py and mailer.py
+- [08-02]: Dry-run HTML saved to logs/dry_run/ with date-stamped filename
+- [08-02]: SMTP failure triggers save_brief_fallback() so brief is never lost
+- [08-02]: Non-brief code paths unchanged (--fetch, --sync-workouts, standalone --dry-run)
 
 ### Pending Todos
 
@@ -111,5 +115,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-08
-Stopped at: Completed 08-01-PLAN.md -- SMTP email sender with App Password replacing Gmail API, error alerts, and fallback file save. Ready for 08-02 (logging, dry-run, main.py wiring).
+Stopped at: Completed 08-02-PLAN.md -- Structured logging, error handling, and enhanced dry-run in main.py. Ready for 08-03 (launchd scheduling).
 Resume file: None
