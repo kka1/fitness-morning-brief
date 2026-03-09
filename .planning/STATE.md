@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 11 of 13 (Credential & Token Security)
-Plan: 1 of 3 in current phase
+Plan: 3 of 3 in current phase (11-02 pending)
 Status: In progress
-Last activity: 2026-03-09 -- Completed 11-01-PLAN.md (Token Manager module)
+Last activity: 2026-03-09 -- Completed 11-03-PLAN.md (Security Hardening & Dependency Pinning)
 
-Progress: [████████████████████████░░] 92% (24/26 plans complete)
+Progress: [██████████████████████████░] 96% (27/28 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24
+- Total plans completed: 27
 - Average duration: -
 - Total execution time: -
 
@@ -38,10 +38,11 @@ Progress: [███████████████████████
 | 9 | 2/2 | ~10min | ~5min |
 | 10 | 2/2 | ~5min | ~2.5min |
 | 11 | 1/3 | ~3min | ~3min |
+| 12 | 1/3 | ~3min | ~3min |
 
 **Recent Trend:**
-- Last 5 plans: 09-02 ✓, 10-01 ✓, 10-02 ✓, 11-01 ✓
-- Trend: Phase 11 in progress (1/3 plans complete).
+- Last 5 plans: 10-01 ✓, 10-02 ✓, 11-01 ✓, 12-01 ✓
+- Trend: Phase 12 in progress (1/3 plans complete).
 
 *Updated after each plan completion*
 
@@ -127,6 +128,8 @@ Recent decisions affecting current work:
 - [11-01]: ChainerBackend auto-selects best keyring (macOS Keychain on Mac, SecretService on Linux)
 - [11-01]: CryptFileKeyring imported lazily only when primary keyring raises NoKeyringError/KeyringError
 - [11-01]: Tokens stored as JSON strings via json.dumps/json.loads for keyring compatibility
+- [12-01]: SEC-10: drive.readonly kept per user decision -- account isolation makes it acceptable
+- [12-01]: SEC-14: Dedicated OS user marked optional for personal machines
 
 ### Pending Todos
 
@@ -140,5 +143,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 11-01-PLAN.md -- Token manager module with keychain storage and cryptfile fallback.
+Stopped at: Completed 12-01-PLAN.md -- Security guide covering account isolation, credential rotation, OS user, log hygiene.
 Resume file: None
