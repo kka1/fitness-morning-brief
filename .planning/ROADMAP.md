@@ -21,7 +21,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [x] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
 - [x] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
-- [ ] **Phase 10: Runtime Security Hardening** - [GAP] CSV sanitization, API response validation, absolute paths, PII audit, global timeouts
+- [x] **Phase 10: Runtime Security Hardening** - [GAP] CSV sanitization, API response validation, absolute paths, PII audit, global timeouts
 - [ ] **Phase 11: Credential & Token Security** - [GAP] Keychain token storage, file permissions, pre-commit hooks, pinned dependencies
 - [ ] **Phase 12: Operations Security & Documentation** - [GAP] Drive scope narrowing, credential rotation guide, log auto-deletion, account isolation docs
 - [ ] **Phase 13: Tech Debt Cleanup** - Wire orphaned coaching functions, fix E2E test architecture, Withings logging
@@ -183,8 +183,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 10-01-PLAN.md — Prompt injection sanitization (sanitize_prompt_text) and PII audit of Claude prompts
-- [ ] 10-02-PLAN.md — API response shape validation, absolute path resolution, global pipeline timeout
+- [x] 10-01-PLAN.md — Prompt injection sanitization (sanitize_prompt_text) and PII audit of Claude prompts
+- [x] 10-02-PLAN.md — API response shape validation, absolute path resolution, global pipeline timeout
 
 ### Phase 11: Credential & Token Security
 **Goal**: OAuth tokens stored securely, sensitive files protected, dependencies locked, and secrets can't accidentally be committed
@@ -238,7 +238,7 @@ Note: Phases 10, 11, and 12 can execute in parallel (all depend only on Phase 9)
 | 7. AI Brief Generation | 2/2 | Complete | 2026-03-08 |
 | 8. Email Delivery & Operations | 3/3 | Complete | 2026-03-09 |
 | 9. Graceful Degradation & End-to-End | 2/2 | Complete | 2026-03-09 |
-| 10. Runtime Security Hardening | 0/2 | Planned | — |
+| 10. Runtime Security Hardening | 2/2 | Complete | 2026-03-09 |
 | 11. Credential & Token Security | 0/? | Pending | — |
 | 12. Operations Security & Docs | 0/? | Pending | — |
 | 13. Tech Debt Cleanup | 0/? | Pending | — |

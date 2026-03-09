@@ -57,16 +57,16 @@
 - [ ] **SEC-01**: OAuth tokens stored using system keychain (`keyring` library) instead of plaintext JSON; fall back to encrypted file if keychain unavailable
 - [ ] **SEC-02**: `.env` and `token_store.json` files created with `chmod 600` (owner-only read/write) permissions
 - [ ] **SEC-03**: Pre-commit hook rejects commits containing API key patterns (e.g., `sk-ant-`, OAuth tokens, client secrets)
-- [ ] **SEC-04**: Strong CSV input sanitized before prompt inclusion — strip/escape content that could act as prompt injection
-- [ ] **SEC-05**: All external API responses validated for expected shape before use (Withings, Google Fit, Hevy)
+- [x] **SEC-04**: Strong CSV input sanitized before prompt inclusion — strip/escape content that could act as prompt injection
+- [x] **SEC-05**: All external API responses validated for expected shape before use (Withings, Google Fit, Hevy)
 - [ ] **SEC-06**: Python dependencies pinned to exact versions in `requirements.txt` (no `>=` ranges)
-- [ ] **SEC-07**: Config loader uses absolute paths so cron execution doesn't break file resolution
-- [ ] **SEC-08**: No personally identifiable information (name, email) included in Claude API prompts
+- [x] **SEC-07**: Config loader uses absolute paths so cron execution doesn't break file resolution
+- [x] **SEC-08**: No personally identifiable information (name, email) included in Claude API prompts
 - [ ] **SEC-09**: Google OAuth scoped to a dedicated Google account (not personal), isolating Drive/Gmail access from primary account
 - [ ] **SEC-10**: Google Drive scope narrowed to `drive.file` (app-created/opened files only) instead of `drive.readonly`
 - [ ] **SEC-11**: Withings developer app registered under a separate email, not the primary Withings account
 - [ ] **SEC-12**: Setup guide documents how to rotate each credential (Anthropic key, Google OAuth, Withings OAuth) with quarterly rotation reminder
-- [ ] **SEC-13**: Pipeline enforces a global timeout (60 seconds) so hung API calls don't leave zombie processes
+- [x] **SEC-13**: Pipeline enforces a global timeout (60 seconds) so hung API calls don't leave zombie processes
 - [ ] **SEC-14**: Cron job runs as a dedicated OS user with minimal permissions, not the user's main login
 - [ ] **SEC-15**: Log files auto-deleted after 30 days to avoid accumulating personal health data on disk
 
@@ -139,16 +139,16 @@
 | SEC-01 | Phase 1 | Pending |
 | SEC-02 | Phase 1 | Pending |
 | SEC-03 | Phase 1 | Pending |
-| SEC-04 | Phase 4 | Pending |
-| SEC-05 | Phase 2, 3, 4 | Pending |
+| SEC-04 | Phase 10 | Complete |
+| SEC-05 | Phase 10 | Complete |
 | SEC-06 | Phase 1 | Pending |
-| SEC-07 | Phase 1 | Pending |
-| SEC-08 | Phase 7 | Pending |
+| SEC-07 | Phase 10 | Complete |
+| SEC-08 | Phase 10 | Complete |
 | SEC-09 | Phase 1 | Pending |
 | SEC-10 | Phase 1 | Pending |
 | SEC-11 | Phase 1 | Pending |
 | SEC-12 | Phase 1 | Pending |
-| SEC-13 | Phase 8 | Pending |
+| SEC-13 | Phase 10 | Complete |
 | SEC-14 | Phase 8 | Pending |
 | SEC-15 | Phase 8 | Pending |
 
