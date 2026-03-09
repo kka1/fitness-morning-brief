@@ -37,12 +37,12 @@ Progress: [███████████████████████
 | 8 | 3/3 | ~10min | ~3.3min |
 | 9 | 2/2 | ~10min | ~5min |
 | 10 | 2/2 | ~5min | ~2.5min |
-| 11 | 1/3 | ~3min | ~3min |
+| 11 | 2/3 | ~5min | ~2.5min |
 | 12 | 1/3 | ~3min | ~3min |
 
 **Recent Trend:**
-- Last 5 plans: 10-01 ✓, 10-02 ✓, 11-01 ✓, 12-01 ✓
-- Trend: Phase 12 in progress (1/3 plans complete).
+- Last 5 plans: 10-02 ✓, 11-01 ✓, 11-03 ✓, 12-01 ✓
+- Trend: 11-02 is the only remaining plan. Phase 11 nearly complete.
 
 *Updated after each plan completion*
 
@@ -130,6 +130,9 @@ Recent decisions affecting current work:
 - [11-01]: Tokens stored as JSON strings via json.dumps/json.loads for keyring compatibility
 - [12-01]: SEC-10: drive.readonly kept per user decision -- account isolation makes it acceptable
 - [12-01]: SEC-14: Dedicated OS user marked optional for personal machines
+- [11-03]: Double-quoted YAML for pygrep regex to avoid single-quote conflicts in pattern
+- [11-03]: enforce_file_permissions() runs before load_dotenv() to lock files before reading
+- [11-03]: requests-oauthlib pinned explicitly as transitive dep of fitbit library
 
 ### Pending Todos
 
@@ -143,5 +146,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 12-01-PLAN.md -- Security guide covering account isolation, credential rotation, OS user, log hygiene.
+Stopped at: Completed 11-03-PLAN.md -- Pre-commit secret detection, chmod 600 file permissions, exact-pinned requirements.txt.
 Resume file: None
