@@ -146,9 +146,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 08-01-PLAN.md — SMTP sender with Gmail App Password, config updates, error alert function
-- [ ] 08-02-PLAN.md — Structured logging, pipeline error handling, enhanced dry-run
-- [ ] 08-03-PLAN.md — launchd plist setup script for daily scheduling
+- [x] 08-01-PLAN.md — SMTP sender with Gmail App Password, config updates, error alert function
+- [x] 08-02-PLAN.md — Structured logging, pipeline error handling, enhanced dry-run
+- [x] 08-03-PLAN.md — launchd plist setup script for daily scheduling
 
 ### Phase 9: Graceful Degradation & End-to-End
 **Goal**: Pipeline sends a useful brief even when data sources are partially unavailable, and the full pipeline works end-to-end
@@ -180,5 +180,5 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 5. Body Composition Analysis | 1/1 | Complete | 2026-03-05 |
 | 6. Readiness & Coaching Engine | 3/3 | Complete | 2026-03-05 |
 | 7. AI Brief Generation | 2/2 | Complete | 2026-03-08 |
-| 8. Email Delivery & Operations | 0/3 | Not started | - |
+| 8. Email Delivery & Operations | 3/3 | Complete | 2026-03-09 |
 | 9. Graceful Degradation & End-to-End | 0/2 | Not started | - |

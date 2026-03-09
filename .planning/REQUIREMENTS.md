@@ -39,12 +39,12 @@
 
 ### Delivery & Operations
 
-- [ ] **OPS-01**: Pipeline sends HTML morning brief email via Gmail at 8:30 AM CST daily
+- [x] **OPS-01**: Pipeline sends HTML morning brief email via Gmail at 8:30 AM CST daily
 - [ ] **OPS-02**: Pipeline handles missing data gracefully -- sends degraded brief with available data and flags gaps
 - [ ] **OPS-03**: Pipeline manages OAuth tokens for Google and Withings with automatic refresh and atomic file persistence
-- [ ] **OPS-04**: Pipeline sends failure notification email if it crashes, with error details
-- [ ] **OPS-05**: Pipeline logs all operations to rotating log file (fetch results, token refreshes, errors)
-- [ ] **OPS-06**: Pipeline supports `--dry-run` flag to print email to stdout instead of sending
+- [x] **OPS-04**: Pipeline sends failure notification email if it crashes, with error details
+- [x] **OPS-05**: Pipeline logs all operations to rotating log file (fetch results, token refreshes, errors)
+- [x] **OPS-06**: Pipeline supports `--dry-run` flag to print email to stdout instead of sending
 
 ### Configuration
 
@@ -127,12 +127,12 @@
 | AI-01 | Phase 7 | Complete |
 | AI-02 | Phase 7 | Complete |
 | AI-03 | Phase 7 | Complete |
-| OPS-01 | Phase 8 | Pending |
+| OPS-01 | Phase 8 | Complete |
 | OPS-02 | Phase 9 | Pending |
 | OPS-03 | Phase 3 | Complete |
-| OPS-04 | Phase 8 | Pending |
-| OPS-05 | Phase 8 | Pending |
-| OPS-06 | Phase 8 | Pending |
+| OPS-04 | Phase 8 | Complete |
+| OPS-05 | Phase 8 | Complete |
+| OPS-06 | Phase 8 | Complete |
 | CFG-01 | Phase 1 | Pending |
 | CFG-02 | Phase 1 | Pending |
 | CFG-03 | Phase 1 | Pending |
