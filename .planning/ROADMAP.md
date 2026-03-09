@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: Body Composition Analysis** - Compute rolling averages, weekly rate of change, and trend flags
 - [x] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
 - [x] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
-- [ ] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
+- [x] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
 - [ ] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
 
 ## Phase Details

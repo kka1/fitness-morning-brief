@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 8 (Email Delivery & Operations) -- Plan 02 complete, continuing with Plan 03.
+**Current focus:** Phase 8 (Email Delivery & Operations) -- COMPLETE. All 3 plans delivered. Ready for Phase 9.
 
 ## Current Position
 
 Phase: 8 of 9 (Email Delivery & Operations)
-Plan: 2 of 3 in current phase (08-01, 08-02 complete)
-Status: In progress
-Last activity: 2026-03-08 -- Completed 08-02-PLAN.md (Pipeline Logging & Error Handling)
+Plan: 3 of 3 in current phase (08-01, 08-02, 08-03 complete)
+Status: Phase complete
+Last activity: 2026-03-09 -- Completed 08-03-PLAN.md (launchd Scheduling)
 
-Progress: [█████████░] 90%
+Progress: [██████████] 100% (of planned phases 1-8; phase 9 not yet planned)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 18
+- Total plans completed: 19
 - Average duration: -
 - Total execution time: -
 
@@ -34,10 +34,10 @@ Progress: [█████████░] 90%
 | 5 | 1/1 | ~2min | ~2min |
 | 6 | 3/3 | ~10min | ~3.3min |
 | 7 | 2/2 | ~5min | ~2.5min |
-| 8 | 2/3 | ~5min | ~2.5min |
+| 8 | 3/3 | ~10min | ~3.3min |
 
 **Recent Trend:**
-- Last 5 plans: 07-01 ✓, 07-02 ✓, 08-01 ✓, 08-02 ✓
+- Last 5 plans: 07-02 ✓, 08-01 ✓, 08-02 ✓, 08-03 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -102,10 +102,13 @@ Recent decisions affecting current work:
 - [08-02]: Dry-run HTML saved to logs/dry_run/ with date-stamped filename
 - [08-02]: SMTP failure triggers save_brief_fallback() so brief is never lost
 - [08-02]: Non-brief code paths unchanged (--fetch, --sync-workouts, standalone --dry-run)
+- [08-03]: launchd plist uses StartCalendarInterval with UTC hour/minute converted from config.yaml local time
+- [08-03]: Auto-wake tip added to setup output per user request (Mac must be powered on for launchd)
+- [08-03]: Cloud deployment deferred to next milestone as user-requested todo
 
 ### Pending Todos
 
-None yet.
+- [Next milestone]: Scope cloud deployment (cost/benefit) as alternative to local launchd — removes dependency on Mac being powered on.
 
 ### Blockers/Concerns
 
@@ -114,6 +117,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-08
-Stopped at: Completed 08-02-PLAN.md -- Structured logging, error handling, and enhanced dry-run in main.py. Ready for 08-03 (launchd scheduling).
+Last session: 2026-03-09
+Stopped at: Completed 08-03-PLAN.md -- Phase 8 complete. All email delivery & operations plans delivered (SMTP, logging, launchd). Ready for Phase 9.
 Resume file: None
