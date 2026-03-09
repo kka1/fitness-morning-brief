@@ -1,6 +1,7 @@
 """Centralized config loading from .env and config.yaml."""
 
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -11,6 +12,27 @@ from dotenv import load_dotenv
 # SEC-07: Absolute path resolution for cron/launchd compatibility
 # ---------------------------------------------------------------------------
 _PROJECT_ROOT = Path(__file__).parent.resolve()
+
+
+# ---------------------------------------------------------------------------
+# SEC-02: File permission hardening (chmod 600 on sensitive files)
+# ---------------------------------------------------------------------------
+
+def enforce_file_permissions() -> None:
+    """Set chmod 600 (owner-only read/write) on sensitive files if they exist."""
+    sensitive_files = [
+        _PROJECT_ROOT / ".env",
+        _PROJECT_ROOT / "token_store.json",
+        _PROJECT_ROOT / "credentials.json",
+    ]
+    for filepath in sensitive_files:
+        if filepath.exists():
+            current_mode = os.stat(filepath).st_mode & 0o777
+            if current_mode != 0o600:
+                os.chmod(filepath, stat.S_IRUSR | stat.S_IWUSR)
+
+
+enforce_file_permissions()
 
 # ---------------------------------------------------------------------------
 # 1. Load .env
@@ -47,6 +69,7 @@ EMAIL_ADDRESS: str = os.environ["EMAIL_ADDRESS"]
 HEVY_API_KEY: str = os.environ.get("HEVY_API_KEY", "")
 GOOGLE_DRIVE_FOLDER_ID: str = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
 GMAIL_APP_PASSWORD: str = os.environ.get("GMAIL_APP_PASSWORD", "")
+SENDER_EMAIL: str = os.environ.get("SENDER_EMAIL", EMAIL_ADDRESS)
 
 # ---------------------------------------------------------------------------
 # 2. Load config.yaml
