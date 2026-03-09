@@ -1,6 +1,67 @@
 """Fitness Morning Brief — daily automated training recommendation pipeline."""
 
 import argparse
+import logging
+import time
+from contextlib import contextmanager
+from logging.handlers import TimedRotatingFileHandler
+from pathlib import Path
+
+
+def setup_logging(log_dir: str = "logs", retention_days: int = 30) -> logging.Logger:
+    """Configure daily-rotating file + console logging.
+
+    Args:
+        log_dir: Directory for log files (created if missing).
+        retention_days: Number of daily log files to keep.
+
+    Returns:
+        Configured logger for the fitness_brief namespace.
+    """
+    Path(log_dir).mkdir(exist_ok=True)
+    logger = logging.getLogger("fitness_brief")
+    logger.setLevel(logging.DEBUG)
+
+    # Avoid duplicate handlers on re-import
+    if logger.handlers:
+        return logger
+
+    fmt = "%(asctime)s | %(levelname)-7s | %(message)s"
+
+    # File handler — daily rotation, DEBUG level
+    fh = TimedRotatingFileHandler(
+        filename=str(Path(log_dir) / "pipeline.log"),
+        when="midnight",
+        interval=1,
+        backupCount=retention_days,
+        encoding="utf-8",
+    )
+    fh.setLevel(logging.DEBUG)
+    fh.setFormatter(logging.Formatter(fmt, datefmt="%Y-%m-%d %H:%M:%S"))
+    logger.addHandler(fh)
+
+    # Console handler — INFO level
+    ch = logging.StreamHandler()
+    ch.setLevel(logging.INFO)
+    ch.setFormatter(logging.Formatter(fmt, datefmt="%H:%M:%S"))
+    logger.addHandler(ch)
+
+    return logger
+
+
+@contextmanager
+def log_step(logger: logging.Logger, step_name: str):
+    """Context manager that logs step start, duration, and success/failure."""
+    logger.info("[START] %s", step_name)
+    start = time.monotonic()
+    try:
+        yield
+        elapsed = time.monotonic() - start
+        logger.info("[  OK ] %s (%.1fs)", step_name, elapsed)
+    except Exception as e:
+        elapsed = time.monotonic() - start
+        logger.error("[FAIL ] %s (%.1fs): %s", step_name, elapsed, e)
+        raise
 
 
 def main() -> None:
