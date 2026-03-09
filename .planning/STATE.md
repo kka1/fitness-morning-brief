@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 7 (AI Brief Generation) complete. Ready for Phase 8 (Email Delivery).
+**Current focus:** Phase 8 (Email Delivery & Operations) -- Plan 01 complete, continuing with Plan 02.
 
 ## Current Position
 
-Phase: 7 of 9 (AI Brief Generation)
-Plan: 2 of 2 in current phase (07-02 complete)
-Status: Phase complete
-Last activity: 2026-03-08 -- Completed 07-02-PLAN.md (Response Validation & Pipeline Wiring)
+Phase: 8 of 9 (Email Delivery & Operations)
+Plan: 1 of 3 in current phase (08-01 complete)
+Status: In progress
+Last activity: 2026-03-08 -- Completed 08-01-PLAN.md (SMTP Email Sender)
 
-Progress: [████████░░] 82%
+Progress: [████████░░] 85%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 16
+- Total plans completed: 17
 - Average duration: -
 - Total execution time: -
 
@@ -34,9 +34,10 @@ Progress: [████████░░] 82%
 | 5 | 1/1 | ~2min | ~2min |
 | 6 | 3/3 | ~10min | ~3.3min |
 | 7 | 2/2 | ~5min | ~2.5min |
+| 8 | 1/3 | ~2min | ~2min |
 
 **Recent Trend:**
-- Last 5 plans: 06-01 ✓, 06-02 ✓, 06-03 ✓, 07-01 ✓, 07-02 ✓
+- Last 5 plans: 06-03 ✓, 07-01 ✓, 07-02 ✓, 08-01 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -94,6 +95,9 @@ Recent decisions affecting current work:
 - [07-02]: Fallback coaching note is simple -- stall info already embedded in session_plan_text
 - [07-02]: body_comp_measured_date uses yesterday unconditionally (pipeline always fetches Withings for previous day)
 - [07-02]: Weight overrides always applied even on valid briefs (engine targets more reliable than Claude)
+- [08-01]: SMTP_SSL port 465 chosen over STARTTLS port 587 (simpler, TLS from start)
+- [08-01]: GMAIL_APP_PASSWORD optional in config.py (empty string default) so existing setups don't break
+- [08-01]: send_brief_smtp reads password from config module, not as parameter
 
 ### Pending Todos
 
@@ -101,11 +105,11 @@ None yet.
 
 ### Blockers/Concerns
 
-- Hevy API costs money — user chose Strong CSV as primary data source (free). Hevy API code remains as optional upgrade.
-- Gmail OAuth testing-mode tokens may expire after 7 days. Phase 8 should consider SMTP with App Password as alternative.
+- Hevy API costs money -- user chose Strong CSV as primary data source (free). Hevy API code remains as optional upgrade.
+- Gmail OAuth token expiry concern RESOLVED -- Phase 8 Plan 01 replaced Gmail API with SMTP + App Password.
 
 ## Session Continuity
 
 Last session: 2026-03-08
-Stopped at: Completed 07-02-PLAN.md -- Response validation layer with 4-section check, hallucination detection, weight overrides, and validate-retry-fallback flow. Phase 7 complete. Ready for Phase 8 (Email Delivery).
+Stopped at: Completed 08-01-PLAN.md -- SMTP email sender with App Password replacing Gmail API, error alerts, and fallback file save. Ready for 08-02 (logging, dry-run, main.py wiring).
 Resume file: None
