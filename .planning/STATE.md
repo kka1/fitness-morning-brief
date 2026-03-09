@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 11 of 13 (Credential & Token Security)
-Plan: 3 of 3 in current phase (11-02 pending)
-Status: In progress
-Last activity: 2026-03-09 -- Completed 11-03-PLAN.md (Security Hardening & Dependency Pinning)
+Plan: 3 of 3 in current phase (complete)
+Status: Phase complete
+Last activity: 2026-03-09 -- Completed 11-02-PLAN.md (Wire Token Manager Into All Callsites)
 
-Progress: [██████████████████████████░] 96% (27/28 plans complete)
+Progress: [████████████████████████████] 100% (28/28 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 27
+- Total plans completed: 28
 - Average duration: -
 - Total execution time: -
 
@@ -37,12 +37,12 @@ Progress: [███████████████████████
 | 8 | 3/3 | ~10min | ~3.3min |
 | 9 | 2/2 | ~10min | ~5min |
 | 10 | 2/2 | ~5min | ~2.5min |
-| 11 | 2/3 | ~5min | ~2.5min |
+| 11 | 3/3 | ~8min | ~2.7min |
 | 12 | 1/3 | ~3min | ~3min |
 
 **Recent Trend:**
-- Last 5 plans: 10-02 ✓, 11-01 ✓, 11-03 ✓, 12-01 ✓
-- Trend: 11-02 is the only remaining plan. Phase 11 nearly complete.
+- Last 5 plans: 11-01 ✓, 11-03 ✓, 12-01 ✓, 11-02 ✓
+- Trend: All 28 plans complete. Phase 11 (Credential & Token Security) fully done.
 
 *Updated after each plan completion*
 
@@ -133,6 +133,9 @@ Recent decisions affecting current work:
 - [11-03]: Double-quoted YAML for pygrep regex to avoid single-quote conflicts in pattern
 - [11-03]: enforce_file_permissions() runs before load_dotenv() to lock files before reading
 - [11-03]: requests-oauthlib pinned explicitly as transitive dep of fitbit library
+- [11-02]: All 9 token_store.json callsites migrated to token_manager (keychain-backed)
+- [11-02]: json/os imports removed from files where only used for token persistence
+- [11-02]: drive_fetcher token_path params kept with defaults for backward compatibility
 
 ### Pending Todos
 
@@ -146,5 +149,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 11-03-PLAN.md -- Pre-commit secret detection, chmod 600 file permissions, exact-pinned requirements.txt.
+Stopped at: Completed 11-02-PLAN.md -- All token callsites migrated to keychain-backed token_manager. Phase 11 complete.
 Resume file: None
