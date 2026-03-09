@@ -155,15 +155,15 @@ Plans:
 **Depends on**: Phase 8
 **Requirements**: OPS-02
 **Success Criteria** (what must be TRUE):
-  1. With Google Fit down, pipeline sends a brief using Withings + workout data, with "HRV unavailable" flagged and readiness defaulting to yellow
-  2. With Withings down, pipeline sends a brief using Google Fit + workout data, with "No weigh-in data" flagged and body comp section showing last known values
+  1. With Fitbit down, pipeline sends a brief using Withings + workout data, with "HRV unavailable" flagged and readiness defaulting to yellow
+  2. With Withings down, pipeline sends a brief using Fitbit + workout data, with "No weigh-in data" flagged and body comp section showing last known values
   3. With workout source down, pipeline sends a brief using biometric data only, with rest day recommendation
   4. Full pipeline runs end-to-end from data fetch to email delivery with real API calls and produces a correct morning brief
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 09-01: Degraded brief logic for each failure mode
-- [ ] 09-02: End-to-end integration test with live APIs
+- [ ] 09-01-PLAN.md — FetchResult dataclass, retry with backoff, degradation-aware prompts and HTML notices, all-sources-failed email
+- [ ] 09-02-PLAN.md — E2E integration test with happy-path validation and per-source degradation scenarios
 
 ## Progress
 
