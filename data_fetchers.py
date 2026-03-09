@@ -1,8 +1,6 @@
 """Data fetchers for Fitbit (HRV, sleep, resting HR) and Withings (body composition) with token persistence."""
 
-import json
 import logging
-import os
 import sys
 import time
 from dataclasses import dataclass, fields
@@ -14,6 +12,7 @@ import fitbit
 import requests
 
 import config
+import token_manager
 
 logger = logging.getLogger("fitness_brief")
 
@@ -151,21 +150,13 @@ class BiometricData:
 # ---------------------------------------------------------------------------
 
 def _load_tokens() -> dict | None:
-    """Load OAuth tokens from token_store.json. Returns None if missing."""
-    path = config.FITBIT_TOKEN_FILE
-    if not path.exists():
-        return None
-    with open(path) as f:
-        return json.load(f)
+    """Load Fitbit OAuth tokens from system keychain."""
+    return token_manager.load_tokens("fitbit")
 
 
 def _save_tokens(token_dict: dict) -> None:
-    """Atomic write callback for python-fitbit token refresh."""
-    path = str(config.FITBIT_TOKEN_FILE)
-    tmp_path = path + ".tmp"
-    with open(tmp_path, "w") as f:
-        json.dump(token_dict, f, indent=2)
-    os.rename(tmp_path, path)
+    """Token refresh callback for python-fitbit -- saves to system keychain."""
+    token_manager.store_tokens("fitbit", token_dict)
 
 
 # ---------------------------------------------------------------------------
@@ -173,31 +164,13 @@ def _save_tokens(token_dict: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _load_withings_tokens() -> dict | None:
-    """Load Withings OAuth tokens from token_store.json. Returns None if missing."""
-    path = config.FITBIT_TOKEN_FILE
-    if not path.exists():
-        return None
-    with open(path) as f:
-        data = json.load(f)
-    return data.get("withings")
+    """Load Withings OAuth tokens from system keychain."""
+    return token_manager.load_tokens("withings")
 
 
 def _save_withings_tokens(tokens: dict) -> None:
-    """Atomic write of Withings tokens, preserving existing Fitbit tokens."""
-    path = str(config.FITBIT_TOKEN_FILE)
-    tmp_path = path + ".tmp"
-
-    # Read existing data to preserve Fitbit tokens
-    existing = {}
-    if os.path.exists(path):
-        with open(path) as f:
-            existing = json.load(f)
-
-    existing["withings"] = tokens
-
-    with open(tmp_path, "w") as f:
-        json.dump(existing, f, indent=2)
-    os.rename(tmp_path, path)
+    """Save Withings OAuth tokens to system keychain."""
+    token_manager.store_tokens("withings", tokens)
 
 
 def _refresh_withings_token(tokens: dict) -> dict:
