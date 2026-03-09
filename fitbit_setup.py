@@ -1,7 +1,5 @@
 """One-time Fitbit OAuth2 setup — run this once to authorize and save tokens."""
 
-import json
-import os
 import time
 import threading
 import webbrowser
@@ -11,6 +9,7 @@ from urllib.parse import parse_qs, urlparse, urlencode
 import requests
 
 import config
+import token_manager
 
 AUTHORIZE_URL = "https://www.fitbit.com/oauth2/authorize"
 TOKEN_URL = "https://api.fitbit.com/oauth2/token"
@@ -112,13 +111,8 @@ def main():
         "token_type": tokens.get("token_type", "Bearer"),
     }
 
-    # Atomic write: write to .tmp, then rename
-    tmp_path = str(config.FITBIT_TOKEN_FILE) + ".tmp"
-    with open(tmp_path, "w") as f:
-        json.dump(token_store, f, indent=2)
-    os.rename(tmp_path, str(config.FITBIT_TOKEN_FILE))
-
-    print(f"\nTokens saved to {config.FITBIT_TOKEN_FILE}")
+    token_manager.store_tokens("fitbit", token_store)
+    print("\nTokens saved to system keychain.")
     print("Setup complete! You can now run the pipeline.")
 
 

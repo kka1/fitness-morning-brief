@@ -1,7 +1,5 @@
 """One-time Withings OAuth2 setup — run this once to authorize and save tokens."""
 
-import json
-import os
 import time
 import threading
 import webbrowser
@@ -11,6 +9,7 @@ from urllib.parse import parse_qs, urlparse, urlencode
 import requests
 
 import config
+import token_manager
 
 AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2"
 TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2"
@@ -111,23 +110,8 @@ def main():
         "userid": str(body.get("userid", "")),
     }
 
-    # Read existing token_store.json to preserve Fitbit tokens
-    token_path = str(config.FITBIT_TOKEN_FILE)
-    existing = {}
-    if os.path.exists(token_path):
-        with open(token_path) as f:
-            existing = json.load(f)
-
-    # Add Withings tokens under "withings" key
-    existing["withings"] = withings_tokens
-
-    # Atomic write: write to .tmp, then rename
-    tmp_path = token_path + ".tmp"
-    with open(tmp_path, "w") as f:
-        json.dump(existing, f, indent=2)
-    os.rename(tmp_path, token_path)
-
-    print(f"\nWithings tokens saved to {config.FITBIT_TOKEN_FILE}")
+    token_manager.store_tokens("withings", withings_tokens)
+    print("\nWithings tokens saved to system keychain.")
     print(f"User ID: {withings_tokens['userid']}")
     print("Setup complete! Withings body composition data is now available.")
 
