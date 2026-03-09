@@ -264,7 +264,7 @@ def main() -> None:
         print("=" * 60)
 
         if args.email:
-            from mailer import format_brief_html, send_brief
+            from mailer import format_brief_html, send_brief_smtp
 
             print("\nFormatting and sending email...")
             html = format_brief_html(
@@ -274,7 +274,7 @@ def main() -> None:
             )
             today_label = date.today().strftime("%A, %B %-d")
             subject = f"🏋️ Your Morning Training Brief — {today_label}"
-            ok = send_brief(
+            ok = send_brief_smtp(
                 subject=subject,
                 html_body=html,
                 plain_text=brief,
