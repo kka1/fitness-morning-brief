@@ -1,5 +1,6 @@
 """Readiness scoring, prompt building, and Claude API call."""
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -9,6 +10,8 @@ from statistics import mean
 import anthropic
 
 import config
+
+logger = logging.getLogger("fitness_brief")
 
 
 # ---------------------------------------------------------------------------
@@ -865,6 +868,13 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "even if HRV is yellow. Only back off when BOTH sleep and HRV are poor.\n"
         "- A single data point is noise — always reference week-over-week trends "
         "when discussing weight, body fat, or strength progression.\n"
+        "- NUTRITION: For a recomp client at ~54kg, protein target is 120-130g/day "
+        "minimum (2.2-2.4g/kg). Training day calories should account for full workout "
+        "expenditure — do not underestimate TDEE. A training day for this client is "
+        "likely 1,800-1,900 cal, not 1,650.\n"
+        "- Always provide BOTH training-day AND rest-day calorie/protein targets. "
+        "Rest-day calories should be a specific number (e.g., 1,400 cal, 130g protein), "
+        "not vague advice like 'slight deficit'.\n"
     )
 
     exercise_rules = (
@@ -875,10 +885,12 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "- Exercises marked INCREASE: the user hit the top of the rep range — "
         "prescribe the new weight shown.\n"
         "- Exercises marked 'repeat': the user hasn't hit the top of the range — "
-        "prescribe the SAME weight with a specific rep TARGET (not a range).\n"
+        "prescribe the SAME weight with a specific rep TARGET (a single number, not a range).\n"
         "- For EVERY exercise, include a forward-looking cue: what triggers the "
         "next increase. E.g., 'Hip Thrust: 255lb x10 — if you hit 10 clean, go to 260lb next session.'\n"
-        "- With only 1-2 sets, be PRECISE with rep targets (not wide ranges).\n"
+        "- With only 1-2 sets, give a PRECISE rep target (single number), not a range. "
+        "E.g., 'aim for 9 reps' not '8-10 reps'.\n"
+        "- Always state the next-session trigger: 'if you hit X reps clean, increase to Y next time.'\n"
         "- ONLY reference exercises listed in TODAY'S PLAN. Do NOT suggest substitutions or additional exercises.\n"
     )
 
@@ -887,6 +899,9 @@ def build_system_prompt(readiness_status: str = "green") -> str:
             "Respond with a structured morning brief: readiness assessment, workout "
             "prescription following the per-exercise progression in TODAY'S PLAN, "
             "and one body recomp insight referencing week-over-week trends.\n"
+            "GREEN DAY VOLUME: Prescribe the FULL set count from the program "
+            "(typically 2-3 working sets on compounds, 1-2 on accessories). "
+            "Do NOT reduce to 1 set — green readiness means push hard.\n"
         )
     elif readiness_status == "yellow":
         loading = (
@@ -911,8 +926,15 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "RESPONSE FORMAT -- use these EXACT section headers:\n"
         "## Readiness\n"
         "## Today's Session\n"
+        "## Daily Targets\n"
+        "  - Training-day calories and macros (protein 120-130g minimum, specific cal target)\n"
+        "  - Rest-day calories and macros (specific numbers, not vague guidance)\n"
+        "  - Hydration target and step goal\n"
         "## Body Recomp Pulse\n"
         "## One Coaching Note\n"
+        "  - Must be UNIQUE and SPECIFIC to today's data — never generic advice like "
+        "'follow the prescribed weights'. Tie it to the heaviest lift today, a form cue, "
+        "a sleep/recovery insight, or a nutrition reminder based on the numbers.\n"
         "Do NOT rename, reorder, or omit any section.\n"
     )
 
@@ -991,17 +1013,69 @@ def _per_exercise_advice(
 
 
 def format_session_plan(
-    next_session: dict | None,
+    next_session: dict | None = None,
     readiness_status: str = "green",
     last_weights: dict | None = None,
+    session_plan: "SessionPlan | None" = None,
 ) -> str:
     """Format the next session for the prompt with per-exercise progression advice.
 
     Args:
-        next_session: Session dict with session_key and session data.
-        readiness_status: "green", "yellow", or "red".
-        last_weights: Dict of {exercise_name: {weight_lbs, reps, sets}}.
+        next_session: Session dict with session_key and session data (legacy path).
+        readiness_status: "green", "yellow", or "red" (legacy path).
+        last_weights: Dict of {exercise_name: {weight_lbs, reps, sets}} (legacy path).
+        session_plan: SessionPlan from determine_today_plan (new path, preferred).
     """
+    if session_plan is not None:
+        # New path: use ExerciseTarget data directly from SessionPlan
+        if session_plan.is_rest_day:
+            lines = [f"Rest day: {session_plan.reasoning}"]
+            lines.append(f"Recovery: {session_plan.rest_day_suggestion}")
+            if session_plan.tomorrow_session_name:
+                lines.append(f"\nTomorrow's preview: Session {session_plan.tomorrow_session_key}: {session_plan.tomorrow_session_name}")
+                for t in session_plan.tomorrow_targets:
+                    prefix = ""
+                    if t.auto_deloaded:
+                        prefix = "[AUTO-DELOAD] "
+                    elif t.stalled:
+                        prefix = "[STALLED] "
+                    elif t.stall_count > 0:
+                        prefix = f"[{t.stall_count}/3 toward deload] "
+                    lines.append(f"  - {prefix}{t.reasoning}")
+            return "\n".join(lines)
+
+        # Workout day
+        safe_name = sanitize_prompt_text(session_plan.session_name, max_length=200)
+        num_ex = len(session_plan.targets)
+        est_min = num_ex * 7
+        duration_tag = f"~{est_min} min | {num_ex} exercises"
+
+        if session_plan.readiness_status == "green":
+            header = f"Session {session_plan.session_key}: {safe_name} ({duration_tag})"
+        elif session_plan.readiness_status == "yellow":
+            header = f"Session {session_plan.session_key}: {safe_name} ({duration_tag}) -- Lock in form, hit top of rep ranges"
+        else:
+            header = f"Session {session_plan.session_key}: {safe_name} ({duration_tag}) -- DELOAD (~70% weight)"
+
+        lines = [header]
+        for t in session_plan.targets:
+            prefix = ""
+            if t.auto_deloaded:
+                prefix = "[AUTO-DELOAD] "
+            elif t.stalled:
+                prefix = "[STALLED] "
+            elif t.stall_count > 0:
+                prefix = f"[{t.stall_count}/3 toward deload] "
+            lines.append(f"  - {prefix}{t.reasoning}")
+
+        if session_plan.is_deload_suggested and session_plan.deload_targets:
+            lines.append("\nDeload option (red readiness):")
+            for t in session_plan.deload_targets:
+                lines.append(f"  - {t.reasoning}")
+
+        return "\n".join(lines)
+
+    # Legacy path (backward compat)
     if next_session is None:
         return "Rest day"
 
@@ -1010,12 +1084,17 @@ def format_session_plan(
     lw = last_weights or {}
 
     safe_session_name = sanitize_prompt_text(session['name'], max_length=200)
+    num_exercises = len(session.get("exercises", []))
+    # Estimate ~7 min per exercise (warm-up + working sets + rest)
+    est_minutes = num_exercises * 7
+    duration_tag = f"~{est_minutes} min | {num_exercises} exercises"
+
     if readiness_status == "green":
-        header = f"Session {key}: {safe_session_name}"
+        header = f"Session {key}: {safe_session_name} ({duration_tag})"
     elif readiness_status == "yellow":
-        header = f"Session {key}: {safe_session_name} — MAINTENANCE (no progression today)"
+        header = f"Session {key}: {safe_session_name} ({duration_tag}) — Lock in form, hit top of rep ranges to unlock progression next session"
     else:
-        header = f"Session {key}: {safe_session_name} — DELOAD (reduce to ~70% weight)"
+        header = f"Session {key}: {safe_session_name} ({duration_tag}) — DELOAD (reduce to ~70% weight)"
 
     lines = [header]
     for ex in session["exercises"]:
@@ -1175,6 +1254,7 @@ def build_user_prompt(
     body_comp_analysis=None,
     session_exercises: "list[str] | None" = None,
     source_status: dict | None = None,
+    session_plan: "SessionPlan | None" = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template.
 
@@ -1208,7 +1288,12 @@ def build_user_prompt(
     days_str = _val(days_since_last) if days_since_last is not None else "unknown"
 
     sessions_text = sessions_history or "No workout history available yet"
-    plan_text = format_session_plan(next_session, readiness_status=hrv_status, last_weights=last_weights)
+
+    # Use SessionPlan-based formatting when available (new path)
+    if session_plan is not None:
+        plan_text = format_session_plan(session_plan=session_plan)
+    else:
+        plan_text = format_session_plan(next_session, readiness_status=hrv_status, last_weights=last_weights)
 
     # Add engine target hard constraint
     plan_text += (
@@ -1216,6 +1301,24 @@ def build_user_prompt(
         "Use these EXACT numbers in your recommendations. Your job is to explain WHY these "
         "targets make sense, not to change them."
     )
+
+    # Add rest day context for Claude
+    if session_plan is not None and session_plan.is_rest_day:
+        rest_context_lines = ["\nREST DAY CONTEXT"]
+        rest_context_lines.append(f"- Recovery suggestion: {session_plan.rest_day_suggestion}")
+        if session_plan.tomorrow_session_name:
+            rest_context_lines.append(f"- Tomorrow's session: Session {session_plan.tomorrow_session_key}: {session_plan.tomorrow_session_name}")
+            rest_context_lines.append("- Tomorrow's targets:")
+            for t in session_plan.tomorrow_targets:
+                prefix = ""
+                if t.auto_deloaded:
+                    prefix = "[AUTO-DELOAD] "
+                elif t.stalled:
+                    prefix = "[STALLED] "
+                elif t.stall_count > 0:
+                    prefix = f"[{t.stall_count}/3 toward deload] "
+                rest_context_lines.append(f"  {prefix}{t.reasoning}")
+        plan_text += "\n" + "\n".join(rest_context_lines)
 
     # Only include PRs on green days — on yellow/red they tempt Claude to push
     prs_section = ""
@@ -1388,6 +1491,9 @@ _SECTION_PATTERNS: dict[str, re.Pattern] = {
     "coaching": re.compile(
         r"#+\s*(?:one\s+coaching\s+note|coaching\s+note|coaching)", re.IGNORECASE
     ),
+    "daily_targets": re.compile(
+        r"#+\s*daily\s+targets?", re.IGNORECASE
+    ),
 }
 
 _REQUIRED_SECTIONS = ["readiness", "session", "recomp", "coaching"]
@@ -1438,13 +1544,21 @@ def detect_hallucinated_exercises(
     # Combine and deduplicate
     mentioned = set()
     for item in bold_items + list_items:
-        item = item.strip()
+        item = item.strip().strip("*:").strip()
         if len(item) < 3:
             continue
-        # Filter out section headers
-        header_words = {"readiness", "session", "recomp", "coaching", "targets",
-                        "note", "pulse", "today", "workout", "brief"}
-        if any(hw in item.lower() for hw in header_words):
+        # Filter out section headers and non-exercise terms
+        # Normalize hyphens to spaces for matching
+        item_normalized = item.lower().replace("-", " ")
+        non_exercise_words = {
+            "readiness", "session", "recomp", "coaching", "targets",
+            "note", "pulse", "today", "workout", "brief",
+            "training day", "rest day", "hydration", "steps", "water",
+            "calories", "protein", "carbs", "fat", "macro", "cal",
+            "maintenance", "focus", "full body", "deload",
+            "data gap", "alert", "recovery", "sleep", "hrv",
+        }
+        if any(hw in item_normalized for hw in non_exercise_words):
             continue
         mentioned.add(item)
 
@@ -1569,13 +1683,19 @@ def build_fallback_brief(
 
 {session_plan_text}
 
+## Daily Targets
+
+- **Training day**: ~1,850 cal | 125g protein, 180g carbs, 65g fat
+- **Rest day**: ~1,400 cal | 130g protein, 100g carbs, 55g fat
+- Water: 2.5L | Steps: 8,000+
+
 ## Body Recomp Pulse
 
 {body_comp_summary}
 
 ## One Coaching Note
 
-Follow the prescribed weights and rep targets above."""
+Focus on controlled negatives on your heaviest compound today — time under tension drives recomp gains even at maintenance loads."""
 
 
 def generate_brief(
@@ -1597,6 +1717,9 @@ def generate_brief(
     # Attempt 1
     text, stop_reason = call_claude(system_prompt, user_prompt)
     validation = validate_brief(text, stop_reason, valid_exercises, engine_targets)
+    logger.debug("Attempt 1 — valid=%s, missing=%s, hallucinated=%s, truncated=%s",
+                 validation.is_valid, validation.missing_sections,
+                 validation.hallucinated_exercises, validation.truncated)
 
     if validation.is_valid:
         overridden_text, _ = apply_weight_overrides(text, engine_targets)
@@ -1613,7 +1736,7 @@ def generate_brief(
         retry_additions.append(
             f"CRITICAL: Your response MUST include these sections: {missing_str}. "
             "Use the EXACT headers: ## Readiness, ## Today's Session, "
-            "## Body Recomp Pulse, ## One Coaching Note"
+            "## Daily Targets, ## Body Recomp Pulse, ## One Coaching Note"
         )
     if validation.hallucinated_exercises:
         hallucinated_str = ", ".join(validation.hallucinated_exercises)
@@ -1631,6 +1754,9 @@ def generate_brief(
     stricter_prompt = user_prompt + "\n\n" + "\n\n".join(retry_additions)
     text2, stop_reason2 = call_claude(system_prompt, stricter_prompt)
     validation2 = validate_brief(text2, stop_reason2, valid_exercises, engine_targets)
+    logger.debug("Attempt 2 — valid=%s, missing=%s, hallucinated=%s, truncated=%s",
+                 validation2.is_valid, validation2.missing_sections,
+                 validation2.hallucinated_exercises, validation2.truncated)
 
     if validation2.is_valid:
         overridden_text2, _ = apply_weight_overrides(text2, engine_targets)

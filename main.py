@@ -138,7 +138,6 @@ def main() -> None:
         from engine import (
             analyze_body_composition,
             compute_readiness,
-            determine_next_session,
             determine_today_plan,
             format_exercise_trends,
             format_session_history,
@@ -166,25 +165,7 @@ def main() -> None:
             today = date.today()
             yesterday = today - timedelta(days=1)
 
-            # --- Step 1: Sync workouts (with retry) ---
-            current_step = "sync workouts"
-            with log_step(logger, "Sync workouts"):
-                store = WorkoutStore()
-                result, retries, err = retry_fetch(
-                    lambda: sync_workouts(store), "Workouts"
-                )
-                if err:
-                    workout_result = FetchResult(SourceStatus.FAILED, None, _classify_error(err), None, retries)
-                    logger.warning("Workouts: FAILED after %d retries: %s", retries, err)
-                else:
-                    workout_result = FetchResult(SourceStatus.OK, result, retries_attempted=retries)
-                    logger.info(
-                        "Workouts: %d total (%s, %d new)",
-                        result["cached_count"], result["source"], result["count"],
-                    )
-                store.close()
-
-            # --- Step 2: Fetch Fitbit biometrics (with last-known fallback) ---
+            # --- Step 1: Fetch Fitbit biometrics (always, even rest days) ---
             current_step = "fetch Fitbit biometrics"
             with log_step(logger, "Fetch Fitbit biometrics"):
                 bio = fetch_all_biometrics(today)
@@ -219,12 +200,20 @@ def main() -> None:
                         fitbit_result = FetchResult(SourceStatus.FAILED, bio, "no data returned -- check Fitbit authorization")
                         logger.warning("Fitbit: FAILED, no last-known values available")
 
-            # --- Step 3: Fetch Withings body composition (with retry) ---
+            # --- Step 2: Fetch Withings body composition (always, even rest days) ---
             current_step = "fetch Withings body composition"
             with log_step(logger, "Fetch Withings body composition"):
+                # Try today first (user may weigh in before 7 AM), fall back to yesterday
                 wdata, retries, err = retry_fetch(
-                    lambda: fetch_withings_body_composition(yesterday), "Withings"
+                    lambda: fetch_withings_body_composition(today), "Withings"
                 )
+                # If today returned stale/fallback data, try yesterday explicitly
+                if not err and wdata and wdata.is_stale:
+                    wdata_y, _, err_y = retry_fetch(
+                        lambda: fetch_withings_body_composition(yesterday), "Withings"
+                    )
+                    if not err_y and wdata_y and wdata_y.has_any_data and not wdata_y.is_stale:
+                        wdata = wdata_y
                 if err or wdata is None:
                     body_comp_latest = BodyComposition(date=datetime.now())
                     body_comp_history = []
@@ -233,7 +222,7 @@ def main() -> None:
                     body_comp_latest = wdata
                     if body_comp_latest.has_any_data:
                         # Also fetch history for trend analysis
-                        body_comp_history = fetch_withings_history(days=14, target_date=yesterday)
+                        body_comp_history = fetch_withings_history(days=14, target_date=today)
                         is_stale = body_comp_latest.is_stale
                         withings_result = FetchResult(
                             SourceStatus.STALE if is_stale else SourceStatus.OK,
@@ -255,6 +244,116 @@ def main() -> None:
                     logger.info("Weight: %skg (%slb)", body_comp_latest.weight_kg, weight_lbs)
                 else:
                     logger.info("No Withings data available")
+
+            # --- Step 3: Compute readiness ---
+            current_step = "compute readiness"
+            with log_step(logger, "Compute readiness"):
+                store = WorkoutStore()
+                store.store_biometrics(
+                    date_str=str(today),
+                    hrv_rmssd=bio.hrv_rmssd,
+                    resting_hr=bio.resting_hr,
+                    sleep_quality_score=getattr(bio, "sleep_quality_score", None),
+                )
+                hrv_history = store.get_hrv_history(config.HRV_BASELINE_DAYS)
+                if len(hrv_history) < config.HRV_BASELINE_DAYS:
+                    logger.info(
+                        "HRV baseline: building (day %d/%d)",
+                        len(hrv_history), config.HRV_BASELINE_DAYS,
+                    )
+                readiness = compute_readiness(
+                    bio.hrv_rmssd, hrv_history,
+                    sleep_hours=getattr(bio, "sleep_hours", None),
+                    sleep_efficiency=getattr(bio, "sleep_efficiency", None),
+                )
+                logger.info("Readiness: %s -- %s", readiness.status.value.upper(), readiness.reasoning)
+
+            # --- Step 4: Determine session plan (using persistent SQLite store) ---
+            current_step = "determine session plan"
+            with log_step(logger, "Determine session plan"):
+                last_info = store.get_last_session_info()
+                last_sessions = store.get_last_sessions(3)
+
+                # Build exercise history for stall detection (all exercises across all sessions)
+                exercise_history = {}
+                exercise_last_sets = {}
+                for session_key in config.SESSIONS:
+                    for ex in config.SESSIONS[session_key]["exercises"]:
+                        name = ex["name"]
+                        if name not in exercise_history:
+                            exercise_history[name] = store.get_exercise_attempt_history(name, n_attempts=3)
+                            sets_data = store.get_last_exercise_sets(name, n_sessions=1)
+                            if sets_data and sets_data[0]["sets"]:
+                                exercise_last_sets[name] = [
+                                    {"weight_kg": s.weight_kg, "reps": s.reps}
+                                    for s in sets_data[0]["sets"]
+                                ]
+
+                if last_info:
+                    logger.info("Last workout: %s on %s", last_info["title"], last_info["start_date"])
+                    days_since_last = (today - last_info["start_date"]).days
+                else:
+                    logger.info("No workout history -- starting at session 1")
+                    days_since_last = None
+
+                session_plan = determine_today_plan(
+                    last_session_title=last_info["title"] if last_info else None,
+                    last_session_date=last_info["start_date"] if last_info else None,
+                    sessions=config.SESSIONS,
+                    readiness_status=readiness.status.value,
+                    exercise_history=exercise_history,
+                    exercise_last_sets=exercise_last_sets,
+                )
+
+                if session_plan.is_rest_day:
+                    logger.info("Rest day: %s", session_plan.reasoning)
+                else:
+                    logger.info(
+                        "Workout day: Session %s (%s)",
+                        session_plan.session_key, session_plan.session_name,
+                    )
+
+                # Build backward-compat structures from SessionPlan
+                last_weights = {}
+                for t in session_plan.targets:
+                    if t.last_weight_lbs is not None:
+                        last_weights[t.exercise_name] = {
+                            "weight_lbs": t.last_weight_lbs,
+                            "reps": t.last_reps,
+                            "sets": t.sets,
+                        }
+
+                valid_exercises = [t.exercise_name for t in session_plan.targets]
+
+                # Build exercise trend strings for today's session
+                exercise_trends_text = None
+                if valid_exercises:
+                    exercise_trends_text = format_exercise_trends(valid_exercises, store)
+
+                sessions_history = format_session_history(last_sessions)
+                store.close()
+
+            # --- Step 5: Sync workouts (conditional -- skip on rest days) ---
+            current_step = "sync workouts"
+            if session_plan.is_rest_day:
+                logger.info("Skipping workout sync (rest day)")
+                workout_result = FetchResult(SourceStatus.OK, None)
+            else:
+                with log_step(logger, "Sync workouts"):
+                    store = WorkoutStore()
+                    result, retries, err = retry_fetch(
+                        lambda: sync_workouts(store), "Workouts"
+                    )
+                    if err:
+                        workout_result = FetchResult(SourceStatus.FAILED, None, _classify_error(err), None, retries)
+                        logger.warning("Workouts: FAILED after %d retries: %s", retries, err)
+                    else:
+                        workout_result = FetchResult(SourceStatus.OK, result, retries_attempted=retries)
+                        logger.info(
+                            "Workouts: %d total (%s, %d new)",
+                            result["cached_count"], result["source"], result["count"],
+                        )
+                    store.close()
 
             # --- All-sources-failed check ---
             all_failed = (
@@ -281,99 +380,6 @@ def main() -> None:
                 "workouts": workout_result,
             }
 
-            # --- Step 4: Compute readiness ---
-            current_step = "compute readiness"
-            with log_step(logger, "Compute readiness"):
-                store = WorkoutStore()  # reopen after sync
-                store.store_biometrics(
-                    date_str=str(today),
-                    hrv_rmssd=bio.hrv_rmssd,
-                    resting_hr=bio.resting_hr,
-                    sleep_quality_score=getattr(bio, "sleep_quality_score", None),
-                )
-                hrv_history = store.get_hrv_history(config.HRV_BASELINE_DAYS)
-                if len(hrv_history) < config.HRV_BASELINE_DAYS:
-                    logger.info(
-                        "HRV baseline: building (day %d/%d)",
-                        len(hrv_history), config.HRV_BASELINE_DAYS,
-                    )
-                readiness = compute_readiness(
-                    bio.hrv_rmssd, hrv_history,
-                    sleep_hours=getattr(bio, "sleep_hours", None),
-                    sleep_efficiency=getattr(bio, "sleep_efficiency", None),
-                )
-                logger.info("Readiness: %s -- %s", readiness.status.value.upper(), readiness.reasoning)
-
-            # --- Step 5: Determine session & build data ---
-            current_step = "determine session plan"
-            with log_step(logger, "Determine session plan"):
-                if workout_result.status == SourceStatus.FAILED:
-                    next_session = None
-                    days_since_last = None
-                    last_weights = {}
-                    valid_exercises = []
-                    exercise_trends_text = None
-                    sessions_history = "Workout data unavailable"
-                    store.close()
-                    logger.info("Workouts unavailable -- recommending rest day")
-                else:
-                    last_info = store.get_last_session_info()
-                    last_sessions = store.get_last_sessions(3)
-                    if last_info:
-                        logger.info("Last workout: %s on %s", last_info["title"], last_info["start_date"])
-                        days_since_last = (today - last_info["start_date"]).days
-                        next_session = determine_next_session(
-                            last_info.get("session_key"), config.SESSIONS
-                        )
-                    else:
-                        logger.info("No workout history -- starting at session 1")
-                        days_since_last = None
-                        next_session = determine_next_session(None, config.SESSIONS)
-
-                    # Look up last-used weights for each exercise in today's plan
-                    last_weights = {}
-                    if next_session:
-                        for ex in next_session["session"]["exercises"]:
-                            name = ex["name"]
-                            sets_data = store.get_last_exercise_sets(name, n_sessions=1)
-                            if sets_data and sets_data[0]["sets"]:
-                                exercise_sets = sets_data[0]["sets"]
-                                weighted = [s for s in exercise_sets if s.weight_kg is not None]
-                                if weighted:
-                                    best = max(weighted, key=lambda s: s.weight_kg)
-                                    last_weights[name] = {
-                                        "weight_lbs": round(best.weight_kg * 2.20462, 1),
-                                        "reps": best.reps,
-                                        "sets": len([s for s in exercise_sets if s.set_type == "normal"]) or len(exercise_sets),
-                                    }
-                                else:
-                                    repped = [s for s in exercise_sets if s.reps]
-                                    if repped:
-                                        best_reps = max(s.reps for s in repped)
-                                        last_weights[name] = {
-                                            "weight_lbs": None,
-                                            "reps": best_reps,
-                                            "sets": len(exercise_sets),
-                                        }
-
-                    # Build valid exercises list for hallucination detection
-                    valid_exercises = []
-                    if next_session:
-                        valid_exercises = [ex["name"] for ex in next_session["session"]["exercises"]]
-
-                    # Build exercise trend strings for today's session
-                    exercise_trends_text = None
-                    if next_session:
-                        exercise_trends_text = format_exercise_trends(valid_exercises, store)
-
-                    store.close()
-                    sessions_history = format_session_history(last_sessions)
-                    if next_session:
-                        logger.info(
-                            "Next session: %s -- %s",
-                            next_session["session_key"], next_session["session"]["name"],
-                        )
-
             # --- Step 6: Build prompts ---
             current_step = "build prompts"
             with log_step(logger, "Build prompts"):
@@ -397,22 +403,44 @@ def main() -> None:
                     parts = []
                     wt = body_comp_analysis.weight_trend
                     if wt.current_avg is not None:
-                        parts.append(f"Weight: {wt.current_avg}kg avg, {wt.direction} trend")
+                        direction_str = wt.direction.value if wt.direction else None
+                        if direction_str:
+                            parts.append(f"Weight: {wt.current_avg}kg avg, {direction_str} trend")
+                        else:
+                            parts.append(f"Weight: {wt.current_avg}kg avg — trend data building (need 2+ weeks)")
                     ft = body_comp_analysis.fat_trend
                     if ft.current_avg is not None:
-                        parts.append(f"Body fat: {ft.current_avg}% avg, {ft.direction} trend")
+                        ft_dir = ft.direction.value if ft.direction else None
+                        if ft_dir:
+                            parts.append(f"Body fat: {ft.current_avg}% avg, {ft_dir} trend")
+                        else:
+                            parts.append(f"Body fat: {ft.current_avg}% avg — trend data building")
                     mt = body_comp_analysis.muscle_trend
                     if mt.current_avg is not None:
-                        parts.append(f"Muscle: {mt.current_avg}kg avg, {mt.direction} trend")
+                        mt_dir = mt.direction.value if mt.direction else None
+                        if mt_dir:
+                            parts.append(f"Muscle: {mt.current_avg}kg avg, {mt_dir} trend")
+                        else:
+                            parts.append(f"Muscle: {mt.current_avg}kg avg — trend data building")
                     if body_comp_analysis.alerts:
                         parts.extend(a.message for a in body_comp_analysis.alerts)
                     body_comp_summary = "\n".join(parts) if parts else "No body composition data available"
                 else:
                     body_comp_summary = "No body composition data available"
 
-                session_plan_text = format_session_plan(
-                    next_session, readiness_status=readiness.status.value, last_weights=last_weights
-                )
+                # Use SessionPlan for session plan text (new path)
+                session_plan_text = format_session_plan(session_plan=session_plan)
+
+                # For rest days, build next_session as None for build_user_prompt
+                next_session = None
+                if not session_plan.is_rest_day:
+                    # Build legacy next_session dict for build_user_prompt compatibility
+                    lookup_key = session_plan.session_key
+                    # Find matching key in config.SESSIONS (handles int/str)
+                    for k in config.SESSIONS:
+                        if str(k) == str(lookup_key):
+                            next_session = {"session_key": lookup_key, "session": config.SESSIONS[k]}
+                            break
 
                 system_prompt = build_system_prompt(readiness_status=readiness.status.value)
                 user_prompt = build_user_prompt(
@@ -424,10 +452,11 @@ def main() -> None:
                     days_since_last=days_since_last,
                     last_weights=last_weights,
                     exercise_trends=exercise_trends_text,
-                    body_comp_measured_date=yesterday,
+                    body_comp_measured_date=body_comp_latest.date.date() if hasattr(body_comp_latest.date, 'date') else today,
                     body_comp_analysis=body_comp_analysis,
                     session_exercises=valid_exercises,
                     source_status=source_status,
+                    session_plan=session_plan,
                 )
 
             # --- Step 7: Generate brief ---
@@ -483,7 +512,10 @@ def main() -> None:
                         source_status=source_status,
                     )
                     today_label = date.today().strftime("%A, %B %-d")
-                    subject = f"\U0001f3cb\ufe0f Your Morning Training Brief -- {today_label}"
+                    if session_plan.is_rest_day:
+                        subject = f"Recovery Day Brief -- {today_label}"
+                    else:
+                        subject = f"\U0001f3cb\ufe0f Your Morning Training Brief -- {today_label}"
                     ok = send_brief_smtp(
                         subject=subject,
                         html_body=html,
