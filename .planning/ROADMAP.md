@@ -21,6 +21,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [x] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
 - [x] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
+- [ ] **Phase 10: Runtime Security Hardening** - [GAP] CSV sanitization, API response validation, absolute paths, PII audit, global timeouts
+- [ ] **Phase 11: Credential & Token Security** - [GAP] Keychain token storage, file permissions, pre-commit hooks, pinned dependencies
+- [ ] **Phase 12: Operations Security & Documentation** - [GAP] Drive scope narrowing, credential rotation guide, log auto-deletion, account isolation docs
+- [ ] **Phase 13: Tech Debt Cleanup** - Wire orphaned coaching functions, fix E2E test architecture, Withings logging
 
 ## Phase Details
 
@@ -165,11 +169,58 @@ Plans:
 - [x] 09-01-PLAN.md — FetchResult dataclass, retry with backoff, degradation-aware prompts and HTML notices, all-sources-failed email
 - [x] 09-02-PLAN.md — E2E integration test with happy-path validation and per-source degradation scenarios
 
+### Phase 10: Runtime Security Hardening
+**Goal**: All external inputs are sanitized, API responses validated, and runtime safety enforced so the pipeline is resistant to injection, malformed data, and hung processes
+**Depends on**: Phase 9
+**Requirements**: SEC-04, SEC-05, SEC-07, SEC-08, SEC-13
+**Gap Closure**: Closes 5 gaps from v1 audit
+**Success Criteria** (what must be TRUE):
+  1. Strong CSV content is sanitized/escaped before inclusion in Claude prompts (no prompt injection via workout notes)
+  2. All API responses (Fitbit, Withings, Hevy) are validated for expected shape before use — malformed responses raise clear errors instead of KeyError crashes
+  3. Config loader resolves all file paths to absolute paths so cron/launchd execution works regardless of working directory
+  4. Claude API prompts contain no PII (name, email address) — verified by audit
+  5. All external API calls have a 60-second timeout — no hung processes from unresponsive endpoints
+
+### Phase 11: Credential & Token Security
+**Goal**: OAuth tokens stored securely, sensitive files protected, dependencies locked, and secrets can't accidentally be committed
+**Depends on**: Phase 9
+**Requirements**: SEC-01, SEC-02, SEC-03, SEC-06
+**Gap Closure**: Closes 4 gaps from v1 audit
+**Success Criteria** (what must be TRUE):
+  1. OAuth tokens stored in system keychain via `keyring` library; falls back to encrypted file if keychain unavailable
+  2. `.env` and `token_store.json` created with chmod 600 (owner-only read/write) permissions
+  3. Pre-commit hook rejects commits containing API key patterns (`sk-ant-`, OAuth tokens, client secrets)
+  4. All Python dependencies in `requirements.txt` pinned to exact versions (no `>=` ranges)
+
+### Phase 12: Operations Security & Documentation
+**Goal**: Deployment follows security best practices with narrowed OAuth scopes, credential rotation guidance, and automated log hygiene
+**Depends on**: Phase 9
+**Requirements**: SEC-09, SEC-10, SEC-11, SEC-12, SEC-14, SEC-15
+**Gap Closure**: Closes 6 gaps from v1 audit
+**Success Criteria** (what must be TRUE):
+  1. Setup guide documents using a dedicated Google account (not personal) for OAuth
+  2. Google Drive OAuth scope narrowed to `drive.file` (app-created/opened files only)
+  3. Setup guide documents Withings developer app registration under separate email
+  4. Credential rotation guide exists with instructions for each service and quarterly rotation reminder
+  5. Setup guide documents creating a dedicated OS user for cron/launchd execution
+  6. Log files auto-deleted after 30 days via log rotation config or cleanup script
+
+### Phase 13: Tech Debt Cleanup
+**Goal**: Wire orphaned coaching functions into the pipeline, fix E2E test architecture, and standardize logging
+**Depends on**: Phase 10
+**Requirements**: None (tech debt)
+**Gap Closure**: Closes 6 tech debt items from v1 audit
+**Success Criteria** (what must be TRUE):
+  1. `determine_today_plan()` wired into main.py — pipeline proactively recommends rest days when rotation indicates rest
+  2. `compute_overload_targets()` with stall detection and auto-deload wired into main.py — replaces simpler `_per_exercise_advice()`
+  3. `test_e2e.py` tests main.py as a subprocess (black-box) instead of reimplementing pipeline logic with mock patches
+  4. Withings error paths use `logging` module instead of `print()`
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
-Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10/11/12 (parallel) -> 13
+Note: Phases 10, 11, and 12 can execute in parallel (all depend only on Phase 9). Phase 13 depends on Phase 10.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -182,3 +233,7 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 7. AI Brief Generation | 2/2 | Complete | 2026-03-08 |
 | 8. Email Delivery & Operations | 3/3 | Complete | 2026-03-09 |
 | 9. Graceful Degradation & End-to-End | 2/2 | Complete | 2026-03-09 |
+| 10. Runtime Security Hardening | 0/? | Pending | — |
+| 11. Credential & Token Security | 0/? | Pending | — |
+| 12. Operations Security & Docs | 0/? | Pending | — |
+| 13. Tech Debt Cleanup | 0/? | Pending | — |
