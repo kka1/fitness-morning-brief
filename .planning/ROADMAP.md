@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 6: Readiness & Coaching Engine** - HRV-based readiness scoring, session rotation, progressive overload targets, rest day logic
 - [x] **Phase 7: AI Brief Generation** - Build structured prompt from all data and get coaching response from Claude
 - [x] **Phase 8: Email Delivery & Operations** - Gmail HTML email, scheduling, failure alerts, logging
-- [ ] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
+- [x] **Phase 9: Graceful Degradation & End-to-End** - Missing data handling, dry-run mode, full pipeline integration test
 
 ## Phase Details
 
@@ -162,8 +162,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 09-01-PLAN.md — FetchResult dataclass, retry with backoff, degradation-aware prompts and HTML notices, all-sources-failed email
-- [ ] 09-02-PLAN.md — E2E integration test with happy-path validation and per-source degradation scenarios
+- [x] 09-01-PLAN.md — FetchResult dataclass, retry with backoff, degradation-aware prompts and HTML notices, all-sources-failed email
+- [x] 09-02-PLAN.md — E2E integration test with happy-path validation and per-source degradation scenarios
 
 ## Progress
 
@@ -181,4 +181,4 @@ Note: Phases 2, 3, and 4 can execute in parallel (all depend only on Phase 1).
 | 6. Readiness & Coaching Engine | 3/3 | Complete | 2026-03-05 |
 | 7. AI Brief Generation | 2/2 | Complete | 2026-03-08 |
 | 8. Email Delivery & Operations | 3/3 | Complete | 2026-03-09 |
-| 9. Graceful Degradation & End-to-End | 0/2 | Not started | - |
+| 9. Graceful Degradation & End-to-End | 2/2 | Complete | 2026-03-09 |

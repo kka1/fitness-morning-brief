@@ -40,7 +40,7 @@
 ### Delivery & Operations
 
 - [x] **OPS-01**: Pipeline sends HTML morning brief email via Gmail at 8:30 AM CST daily
-- [ ] **OPS-02**: Pipeline handles missing data gracefully -- sends degraded brief with available data and flags gaps
+- [x] **OPS-02**: Pipeline handles missing data gracefully -- sends degraded brief with available data and flags gaps
 - [ ] **OPS-03**: Pipeline manages OAuth tokens for Google and Withings with automatic refresh and atomic file persistence
 - [x] **OPS-04**: Pipeline sends failure notification email if it crashes, with error details
 - [x] **OPS-05**: Pipeline logs all operations to rotating log file (fetch results, token refreshes, errors)
@@ -128,7 +128,7 @@
 | AI-02 | Phase 7 | Complete |
 | AI-03 | Phase 7 | Complete |
 | OPS-01 | Phase 8 | Complete |
-| OPS-02 | Phase 9 | Pending |
+| OPS-02 | Phase 9 | Complete |
 | OPS-03 | Phase 3 | Complete |
 | OPS-04 | Phase 8 | Complete |
 | OPS-05 | Phase 8 | Complete |
