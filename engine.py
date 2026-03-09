@@ -833,6 +833,12 @@ def build_system_prompt(readiness_status: str = "green") -> str:
 
     Args:
         readiness_status: "green", "yellow", or "red" — adjusts loading advice.
+
+    # SEC-08: PII audit — this function must NEVER include:
+    # - User name, email address (config.EMAIL_ADDRESS)
+    # - OAuth tokens, API keys
+    # - Fitbit/Withings user IDs
+    # Only non-identifying profile attributes (age, gender, height, experience) are permitted.
     """
     p = config.USER_PROFILE
     # Sanitize user profile fields (user-sourced from config.yaml)
@@ -1170,7 +1176,14 @@ def build_user_prompt(
     session_exercises: "list[str] | None" = None,
     source_status: dict | None = None,
 ) -> str:
-    """Assemble the dynamic user message per CLAUDE.md template."""
+    """Assemble the dynamic user message per CLAUDE.md template.
+
+    # SEC-08: PII audit — this function must NEVER include:
+    # - User name, email address (config.EMAIL_ADDRESS)
+    # - OAuth tokens, API keys
+    # - Fitbit/Withings user IDs
+    # Only non-identifying profile attributes (age, gender, height, experience) are permitted.
+    """
     p = config.USER_PROFILE
     today_date = date.today()
     today = today_date.strftime("%A, %B %d, %Y")
