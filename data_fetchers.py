@@ -1,16 +1,95 @@
 """Data fetchers for Fitbit (HRV, sleep, resting HR) and Withings (body composition) with token persistence."""
 
 import json
+import logging
 import os
 import sys
 import time
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
+from enum import Enum
+from typing import Any, Callable
 
 import fitbit
 import requests
 
 import config
+
+logger = logging.getLogger("fitness_brief")
+
+
+# ---------------------------------------------------------------------------
+# Degradation support: SourceStatus, FetchResult, retry, error classification
+# ---------------------------------------------------------------------------
+
+class SourceStatus(str, Enum):
+    """Status of a data source fetch attempt."""
+    OK = "ok"
+    STALE = "stale"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    """Outcome of fetching from a single data source."""
+    status: SourceStatus
+    data: Any = None
+    error_hint: str = ""
+    last_available: datetime | None = None
+    retries_attempted: int = 0
+
+
+def retry_fetch(
+    fn: Callable,
+    source_name: str,
+    delays: tuple[int, ...] = (2, 5, 10),
+) -> tuple[Any | None, int, Exception | None]:
+    """Call fn with retries on failure.
+
+    First call has no delay. On failure, retry len(delays) times with
+    increasing sleep between attempts.
+
+    Returns:
+        (result_or_None, retries_used, last_error_or_None)
+    """
+    max_attempts = 1 + len(delays)
+    last_error: Exception | None = None
+
+    for attempt in range(max_attempts):
+        if attempt > 0:
+            wait = delays[attempt - 1]
+            logger.info(
+                "[RETRY] %s attempt %d/%d (waiting %ds)",
+                source_name, attempt + 1, max_attempts, wait,
+            )
+            time.sleep(wait)
+        try:
+            result = fn()
+            return result, attempt, None
+        except Exception as e:
+            last_error = e
+            logger.warning(
+                "[RETRY] %s attempt %d failed: %s: %s",
+                source_name, attempt + 1, type(e).__name__, e,
+            )
+
+    return None, max_attempts - 1, last_error
+
+
+def _classify_error(error: Exception | None) -> str:
+    """Map an exception to a user-facing error hint."""
+    if error is None:
+        return "unknown error"
+    msg = str(error).lower()
+    if "401" in msg or "unauthorized" in msg or "token" in msg:
+        return "auth token expired -- re-authorize"
+    if "timeout" in msg or "timed out" in msg:
+        return "service timeout"
+    if "connection" in msg or "network" in msg:
+        return "network error"
+    if "rate limit" in msg or "429" in msg:
+        return "rate limited"
+    return "service error"
 
 
 # ---------------------------------------------------------------------------
@@ -26,7 +105,7 @@ class BiometricData:
     resting_hr: int | None = None
     sleep_hours: float | None = None
     sleep_efficiency: int | None = None
-    sleep_score: None = None  # Not available via Fitbit Web API
+    sleep_quality_score: int | None = None  # Computed from stages + duration + efficiency
     deep_minutes: int | None = None
     rem_minutes: int | None = None
     light_minutes: int | None = None
@@ -508,10 +587,10 @@ def fetch_resting_hr(client: fitbit.Fitbit, target_date: date | None = None) -> 
 
 
 def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
-    """Fetch sleep data from Fitbit.
+    """Fetch sleep data from Fitbit v1.2 API (includes stage breakdown).
 
-    Returns dict with sleep_hours, efficiency, and stage minutes
-    (deep_minutes, rem_minutes, light_minutes, wake_minutes).
+    Returns dict with sleep_hours, efficiency, stage minutes, 30-day averages,
+    and a computed sleep_quality_score (0-100).
     """
     target = target_date or date.today()
     result = {
@@ -522,27 +601,97 @@ def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
         "light_minutes": None,
         "wake_minutes": None,
         "wake_count": None,
+        "deep_avg_minutes": None,
+        "rem_avg_minutes": None,
+        "wake_avg_minutes": None,
+        "sleep_quality_score": None,
     }
     try:
-        resp = client.get_sleep(target)
+        # Use v1.2 endpoint — returns sleep stages and 30-day averages
+        date_str = target.strftime("%Y-%m-%d")
+        url = f"https://api.fitbit.com/1.2/user/-/sleep/date/{date_str}.json"
+        resp = client.make_request(url)
         sleep_log = resp.get("sleep", [])
         if sleep_log:
-            # Use the main sleep entry (longest)
             main_sleep = max(sleep_log, key=lambda s: s.get("duration", 0))
             minutes = main_sleep.get("minutesAsleep", 0)
             result["sleep_hours"] = round(minutes / 60, 1)
             result["efficiency"] = main_sleep.get("efficiency")
 
-            # Extract sleep stage data
             summary = main_sleep.get("levels", {}).get("summary", {})
             result["deep_minutes"] = summary.get("deep", {}).get("minutes")
             result["rem_minutes"] = summary.get("rem", {}).get("minutes")
             result["light_minutes"] = summary.get("light", {}).get("minutes")
             result["wake_minutes"] = summary.get("wake", {}).get("minutes")
             result["wake_count"] = summary.get("wake", {}).get("count")
+            result["deep_avg_minutes"] = summary.get("deep", {}).get("thirtyDayAvgMinutes")
+            result["rem_avg_minutes"] = summary.get("rem", {}).get("thirtyDayAvgMinutes")
+            result["wake_avg_minutes"] = summary.get("wake", {}).get("thirtyDayAvgMinutes")
+
+            result["sleep_quality_score"] = _compute_sleep_quality(result)
     except Exception as e:
         print(f"Sleep fetch error: {e}")
     return result
+
+
+def _compute_sleep_quality(sleep: dict) -> int | None:
+    """Compute a 0-100 sleep quality score from duration, stages, and efficiency.
+
+    Scoring breakdown (100 points total):
+      - Duration: 30 pts (7-9h optimal)
+      - Deep sleep: 25 pts (>60 min optimal for adults)
+      - REM sleep: 25 pts (>90 min optimal for adults)
+      - Efficiency: 10 pts (>90% optimal)
+      - Low wake time: 10 pts (<30 min optimal)
+    """
+    hours = sleep.get("sleep_hours")
+    if hours is None:
+        return None
+
+    score = 0
+
+    # Duration: 30 pts — peaks at 7-9h, tapers outside
+    if 7 <= hours <= 9:
+        score += 30
+    elif 6 <= hours < 7:
+        score += 20
+    elif 9 < hours <= 10:
+        score += 25
+    elif 5 <= hours < 6:
+        score += 10
+    # else: 0 pts
+
+    # Deep sleep: 25 pts — 60+ min is optimal, scale linearly
+    deep = sleep.get("deep_minutes")
+    if deep is not None:
+        score += min(25, round(deep / 60 * 25))
+
+    # REM sleep: 25 pts — 90+ min is optimal, scale linearly
+    rem = sleep.get("rem_minutes")
+    if rem is not None:
+        score += min(25, round(rem / 90 * 25))
+
+    # Efficiency: 10 pts
+    eff = sleep.get("efficiency")
+    if eff is not None:
+        if eff >= 90:
+            score += 10
+        elif eff >= 80:
+            score += 6
+        elif eff >= 70:
+            score += 3
+
+    # Wake time: 10 pts — <30 min optimal
+    wake = sleep.get("wake_minutes")
+    if wake is not None:
+        if wake <= 30:
+            score += 10
+        elif wake <= 45:
+            score += 6
+        elif wake <= 60:
+            score += 3
+
+    return min(100, score)
 
 
 def fetch_steps(client: fitbit.Fitbit, target_date: date | None = None) -> int | None:
@@ -719,6 +868,7 @@ def fetch_all_biometrics(target_date: date | None = None) -> BiometricData:
         resting_hr=rhr_data["resting_hr"],
         sleep_hours=sleep["sleep_hours"],
         sleep_efficiency=sleep["efficiency"],
+        sleep_quality_score=sleep["sleep_quality_score"],
         deep_minutes=sleep["deep_minutes"],
         rem_minutes=sleep["rem_minutes"],
         light_minutes=sleep["light_minutes"],

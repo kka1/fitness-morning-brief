@@ -103,9 +103,18 @@ CREATE TABLE IF NOT EXISTS exercise_sets (
     UNIQUE(workout_id, exercise_name, set_index)
 );
 
+CREATE TABLE IF NOT EXISTS biometrics (
+    date TEXT PRIMARY KEY,
+    hrv_rmssd REAL,
+    resting_hr INTEGER,
+    sleep_quality_score INTEGER,
+    recorded_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_workouts_start_time ON workouts(start_time DESC);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_exercise ON exercise_sets(exercise_name);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_workout ON exercise_sets(workout_id);
+CREATE INDEX IF NOT EXISTS idx_biometrics_date ON biometrics(date DESC);
 """
 
 
@@ -180,6 +189,70 @@ class WorkoutStore:
                         s.rpe,
                     ),
                 )
+
+    def store_biometrics(
+        self,
+        date_str: str,
+        hrv_rmssd: float | None,
+        resting_hr: int | None,
+        sleep_quality_score: int | None,
+    ) -> None:
+        """Store a day's biometric readings (INSERT OR REPLACE by date)."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT OR REPLACE INTO biometrics
+                   (date, hrv_rmssd, resting_hr, sleep_quality_score, recorded_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    date_str,
+                    hrv_rmssd,
+                    resting_hr,
+                    sleep_quality_score,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+
+    def get_last_biometrics(self) -> dict | None:
+        """Get the most recent stored biometric reading (any date).
+
+        Returns dict with keys: date, hrv_rmssd, resting_hr, sleep_quality_score
+        or None if no biometrics stored.
+        """
+        self.conn.row_factory = sqlite3.Row
+        row = self.conn.execute(
+            """SELECT date, hrv_rmssd, resting_hr, sleep_quality_score
+               FROM biometrics
+               WHERE hrv_rmssd IS NOT NULL OR resting_hr IS NOT NULL
+               ORDER BY date DESC
+               LIMIT 1"""
+        ).fetchone()
+        self.conn.row_factory = None
+
+        if not row:
+            return None
+
+        return {
+            "date": row["date"],
+            "hrv_rmssd": row["hrv_rmssd"],
+            "resting_hr": row["resting_hr"],
+            "sleep_quality_score": row["sleep_quality_score"],
+        }
+
+    def get_hrv_history(self, days: int = 14) -> list[float]:
+        """Get HRV values for the last N days, ordered oldest-first.
+
+        Only returns days where hrv_rmssd is not NULL.
+        This is the format compute_readiness() expects.
+        """
+        rows = self.conn.execute(
+            """SELECT hrv_rmssd FROM biometrics
+               WHERE hrv_rmssd IS NOT NULL
+               ORDER BY date DESC
+               LIMIT ?""",
+            (days,),
+        ).fetchall()
+        # Reverse to oldest-first
+        return [row[0] for row in reversed(rows)]
 
     # -------------------------------------------------------------------
     # Read methods
