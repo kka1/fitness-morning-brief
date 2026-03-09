@@ -8,9 +8,14 @@ import yaml
 from dotenv import load_dotenv
 
 # ---------------------------------------------------------------------------
+# SEC-07: Absolute path resolution for cron/launchd compatibility
+# ---------------------------------------------------------------------------
+_PROJECT_ROOT = Path(__file__).parent.resolve()
+
+# ---------------------------------------------------------------------------
 # 1. Load .env
 # ---------------------------------------------------------------------------
-load_dotenv(Path(__file__).parent / ".env")
+load_dotenv(_PROJECT_ROOT / ".env")
 
 # Required env vars — empty string treated as missing
 _REQUIRED_ENV = [
@@ -46,7 +51,7 @@ GMAIL_APP_PASSWORD: str = os.environ.get("GMAIL_APP_PASSWORD", "")
 # ---------------------------------------------------------------------------
 # 2. Load config.yaml
 # ---------------------------------------------------------------------------
-_CONFIG_PATH = Path(__file__).parent / "config.yaml"
+_CONFIG_PATH = _PROJECT_ROOT / "config.yaml"
 
 if not _CONFIG_PATH.exists():
     raise FileNotFoundError(
@@ -113,7 +118,7 @@ TRAINING_DAYS_PER_WEEK: int = _program["training_days_per_week"]
 HRV_BASELINE_DAYS: int = _program.get("hrv_baseline_days", 14)
 SLEEP_THRESHOLDS: dict = _program.get("sleep_thresholds", {"min_hours": 6.0, "min_efficiency_pct": 75})
 MAX_WEEKLY_WEIGHT_LOSS_PCT: float = _program.get("max_weekly_weight_loss_pct", 1.0)
-STRONG_CSV_PATH: str = _program.get("strong_csv_path", "strong_export.csv")
+STRONG_CSV_PATH: str = str(_PROJECT_ROOT / _program.get("strong_csv_path", "strong_export.csv"))
 PRS: dict = _program.get("prs", {})
 
 # Claude API configuration (optional in config.yaml — sensible defaults)
@@ -130,6 +135,6 @@ TIMEZONE: str = _email.get("timezone", "US/Central")
 # Logging (optional in config.yaml — sensible defaults)
 _logging = _program.get("logging", {})
 LOG_RETENTION_DAYS: int = _logging.get("retention_days", 30)
-LOG_DIR: str = _logging.get("log_dir", "logs")
+LOG_DIR: str = str(_PROJECT_ROOT / _logging.get("log_dir", "logs"))
 
-FITBIT_TOKEN_FILE: Path = Path(__file__).parent / "token_store.json"
+FITBIT_TOKEN_FILE: Path = _PROJECT_ROOT / "token_store.json"

@@ -2,10 +2,23 @@
 
 import argparse
 import logging
+import signal
 import time
 from contextlib import contextmanager
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
+
+
+# ---------------------------------------------------------------------------
+# SEC-13: Global pipeline timeout (prevents zombie processes under cron/launchd)
+# ---------------------------------------------------------------------------
+
+class PipelineTimeoutError(Exception):
+    """Raised when the pipeline exceeds the global timeout."""
+
+
+def _timeout_handler(signum, frame):
+    raise PipelineTimeoutError("Pipeline exceeded 180-second global timeout")
 
 
 def setup_logging(log_dir: str = "logs", retention_days: int = 30) -> logging.Logger:
@@ -143,6 +156,10 @@ def main() -> None:
         )
         from workout_store import WorkoutStore
         from workout_fetchers import sync_workouts
+
+        # SEC-13: Global pipeline timeout (180s) prevents zombie processes
+        old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
+        signal.alarm(180)
 
         current_step = "initialization"
         try:
@@ -486,6 +503,9 @@ def main() -> None:
                 logger.info("Error alert email sent")
             except Exception as alert_err:
                 logger.error("Failed to send error alert: %s", alert_err)
+        finally:
+            signal.alarm(0)  # Cancel alarm
+            signal.signal(signal.SIGALRM, old_handler)  # Restore handler
         return
 
     if args.sync_workouts:
