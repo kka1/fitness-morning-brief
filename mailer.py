@@ -199,6 +199,16 @@ def _trend_arrow(current: float, baseline: float, unit: str = "") -> str:
     return f'<span style="color:{color};font-weight:600;">{arrow} {diff_str}</span>'
 
 
+def _degradation_notice(message: str) -> str:
+    """Render an amber-styled inline degradation notice (Gmail-safe)."""
+    return (
+        f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0;">'
+        f'<tr><td style="background:#fff8e1;border-left:3px solid #ffc107;'
+        f'padding:8px 12px;font-size:12px;color:#795548;font-family:{FONT_STACK};">'
+        f'&#9888; {message}</td></tr></table>'
+    )
+
+
 def _card(title: str, icon: str, content: str) -> str:
     """Wrap content in a Material Design card."""
     return f"""\
@@ -376,6 +386,7 @@ def format_brief_html(
     readiness: dict,
     bio=None,
     body_comp=None,
+    source_status: dict | None = None,
 ) -> str:
     """Build a Material Design HTML email from Claude's brief + structured data.
 
@@ -473,6 +484,21 @@ def format_brief_html(
             readiness_metrics += f'<tr><td colspan="2">{_zone_gauge(sleep_h, hours_zones, unit="h")}</td></tr>'
     readiness_metrics += "</table>"
 
+    # --- Fitbit degradation notice for readiness ---
+    fitbit_notice = ""
+    if source_status:
+        from data_fetchers import SourceStatus
+        fitbit_fr = source_status.get("fitbit")
+        if fitbit_fr and fitbit_fr.status == SourceStatus.FAILED:
+            fitbit_notice = _degradation_notice(
+                f"Fitbit data unavailable ({fitbit_fr.error_hint}). Readiness defaulting to yellow."
+            )
+        elif fitbit_fr and fitbit_fr.status == SourceStatus.STALE:
+            stale_detail = fitbit_fr.error_hint or "stale data"
+            fitbit_notice = _degradation_notice(
+                f"Fitbit biometrics are stale -- {stale_detail}. Readiness based on stale data."
+            )
+
     readiness_note = sections.get("readiness", readiness_note_text)
     if readiness_note:
         readiness_metrics += f'<p style="margin:8px 0 0 0;font-size:13px;color:{ON_SURFACE_VARIANT};">{_md_to_html(readiness_note)}</p>'
@@ -502,14 +528,23 @@ def format_brief_html(
   </tr>
   <tr>
     <td style="padding:16px 24px;background:{SURFACE};">
+      {fitbit_notice}
       {readiness_metrics}
     </td>
   </tr>
 </table>"""
 
-    # --- Session card ---
+    # --- Session card (with workout degradation notice) ---
     session_content = _md_to_html(sections.get("session", "See your training plan."))
-    session_card = _card("Today's Workout", "🏋️", session_content)
+    workout_notice = ""
+    if source_status:
+        from data_fetchers import SourceStatus
+        workout_fr = source_status.get("workouts")
+        if workout_fr and workout_fr.status == SourceStatus.FAILED:
+            workout_notice = _degradation_notice(
+                f"Workout data unavailable ({workout_fr.error_hint}). Recommending rest day."
+            )
+    session_card = _card("Today's Workout", "🏋️", workout_notice + session_content)
 
     # --- Daily Targets card ---
     daily_targets_text = sections.get("daily_targets", "")
@@ -519,7 +554,27 @@ def format_brief_html(
         daily_targets_content = "No daily targets available."
     daily_targets_card = _card("Daily Targets", "🎯", daily_targets_content)
 
-    # --- Body recomp card ---
+    # --- Body recomp card (with Withings degradation notice) ---
+    withings_notice = ""
+    if source_status:
+        from data_fetchers import SourceStatus
+        withings_fr = source_status.get("withings")
+        if withings_fr and withings_fr.status == SourceStatus.FAILED:
+            withings_notice = _degradation_notice(
+                f"Withings data unavailable ({withings_fr.error_hint}). No body composition data today."
+            )
+        elif withings_fr and withings_fr.status == SourceStatus.STALE:
+            stale_date = ""
+            if withings_fr.last_available:
+                la_date = withings_fr.last_available
+                if hasattr(la_date, 'strftime'):
+                    stale_date = la_date.strftime("%Y-%m-%d")
+                    days_stale = (date.today() - la_date.date() if hasattr(la_date, 'date') and callable(la_date.date) else date.today() - la_date).days
+                    stale_date = f"{stale_date} ({days_stale} day{'s' if days_stale != 1 else ''} ago)"
+            withings_notice = _degradation_notice(
+                f"Body composition data is from {stale_date}." if stale_date else "Body composition data is stale."
+            )
+
     recomp_parts = []
     if body_comp:
         weight_kg = getattr(body_comp, "latest_weight_kg", None)
@@ -543,7 +598,7 @@ def format_brief_html(
     else:
         recomp_content = "No body composition data available."
 
-    recomp_card = _card("Body Recomp Pulse", "📊", recomp_content)
+    recomp_card = _card("Body Recomp Pulse", "📊", withings_notice + recomp_content)
 
     # --- Coaching note card ---
     coaching_text = sections.get("coaching", "")
@@ -711,6 +766,89 @@ def send_error_alert(error: Exception, step: str, to: str) -> bool:
         f"Error: {type(error).__name__}: {error}\n"
         f"Time: {timestamp}\n\n"
         f"Traceback:\n{tb_text}"
+    )
+
+    return send_brief_smtp(subject, html_body, plain_text, to)
+
+
+def send_all_failed_email(errors: dict, to: str) -> bool:
+    """Send an error-only email when all data sources have failed.
+
+    Args:
+        errors: Dict mapping source name to error hint string.
+        to: Recipient email address.
+
+    Returns:
+        True if sent, False on failure.
+    """
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    error_rows = ""
+    error_lines = []
+    for source, hint in errors.items():
+        error_rows += (
+            f'<tr><td style="padding:8px 12px;border-bottom:1px solid #e0e0e0;'
+            f'font-family:{FONT_STACK};font-size:14px;font-weight:600;color:#1f1f1f;">'
+            f'{source}</td>'
+            f'<td style="padding:8px 12px;border-bottom:1px solid #e0e0e0;'
+            f'font-family:{FONT_STACK};font-size:13px;color:#795548;">'
+            f'{hint}</td></tr>'
+        )
+        error_lines.append(f"  - {source}: {hint}")
+
+    subject = "Pipeline Error - Fitness Morning Brief"
+    html_body = f"""\
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#f8f9fa;font-family:{FONT_STACK};">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8f9fa;">
+    <tr>
+      <td align="center" style="padding:24px 16px;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+          <tr>
+            <td style="background:#ea4335;padding:16px 24px;border-radius:12px 12px 0 0;">
+              <p style="margin:0;font-size:18px;font-weight:700;color:#ffffff;">
+                All Data Sources Failed
+              </p>
+              <p style="margin:4px 0 0 0;font-size:13px;color:#ffffff;opacity:0.9;">
+                {timestamp}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#ffffff;padding:20px 24px;border:1px solid #e0e0e0;border-top:none;border-radius:0 0 12px 12px;">
+              <p style="margin:0 0 16px 0;font-size:14px;color:#1f1f1f;">
+                The morning brief could not be generated because all data sources failed.
+                No brief was sent today.
+              </p>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">
+                <tr style="background:#f5f5f5;">
+                  <td style="padding:8px 12px;font-size:12px;font-weight:600;color:#444746;text-transform:uppercase;">Source</td>
+                  <td style="padding:8px 12px;font-size:12px;font-weight:600;color:#444746;text-transform:uppercase;">Error</td>
+                </tr>
+                {error_rows}
+              </table>
+              <p style="margin:16px 0 0 0;font-size:13px;color:#444746;">
+                <strong>Suggestions:</strong> Check API credentials, network connectivity,
+                and service status pages. Re-authorize tokens if expired.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+    plain_text = (
+        f"All Data Sources Failed\n"
+        f"Time: {timestamp}\n\n"
+        f"No brief was generated today.\n\n"
+        f"Errors:\n"
+        + "\n".join(error_lines)
+        + "\n\nCheck API credentials, network connectivity, and service status pages."
     )
 
     return send_brief_smtp(subject, html_body, plain_text, to)

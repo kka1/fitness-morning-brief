@@ -1113,6 +1113,7 @@ def build_user_prompt(
     body_comp_measured_date: "date | None" = None,
     body_comp_analysis=None,
     session_exercises: "list[str] | None" = None,
+    source_status: dict | None = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template."""
     p = config.USER_PROFILE
@@ -1192,6 +1193,37 @@ def build_user_prompt(
             trend_lines.append(f"- ALERT: {msg}")
         body_comp_trends = "\n" + "\n".join(trend_lines) + "\n"
 
+    # Build DATA AVAILABILITY section if any sources are degraded
+    data_avail_section = ""
+    if source_status:
+        from data_fetchers import SourceStatus
+        data_avail_lines = []
+        for name, fr in source_status.items():
+            if fr.status == SourceStatus.OK:
+                data_avail_lines.append(f"- {name.title()}: available")
+            elif fr.status == SourceStatus.STALE:
+                stale_info = ""
+                if fr.last_available:
+                    la_date = fr.last_available.date() if hasattr(fr.last_available, 'date') and callable(fr.last_available.date) else fr.last_available
+                    days_stale = (date.today() - la_date).days if hasattr(la_date, 'year') else None
+                    if days_stale and days_stale > 0:
+                        stale_info = f" (last available {days_stale} day{'s' if days_stale != 1 else ''} ago)"
+                    else:
+                        stale_info = f" (last available: {la_date})"
+                data_avail_lines.append(f"- {name.title()}: stale data{stale_info}")
+            elif fr.status == SourceStatus.FAILED:
+                hint = f" ({fr.error_hint})" if fr.error_hint else ""
+                data_avail_lines.append(f"- {name.title()}: unavailable{hint}")
+
+        if any(fr.status != SourceStatus.OK for fr in source_status.values()):
+            data_avail_section = (
+                "\nDATA AVAILABILITY\n"
+                + "\n".join(data_avail_lines)
+                + "\n\nNote: Some data sources are unavailable today. "
+                "Acknowledge gaps in your brief and adjust recommendations accordingly. "
+                "Do not invent or hallucinate values for missing data.\n"
+            )
+
     return f"""\
 Today's date: {today}
 Days since last workout: {days_str}
@@ -1199,7 +1231,7 @@ Days since last workout: {days_str}
 PROFILE
 - Age: {p.get('age', 'unknown')}, Gender: {p.get('gender', 'unknown')}, Height: {p.get('height_cm', 'unknown')}cm
 - Training experience: {p.get('training_experience', 'unknown')}
-
+{data_avail_section}
 BIOMETRICS
 - HRV: {_val(hrv_today, 'ms')} (14-day avg: {_val(hrv_avg, 'ms')}) -> {hrv_status}
 - Resting HR: {_val(getattr(bio, 'resting_hr', None), ' bpm')}
