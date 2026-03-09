@@ -41,6 +41,7 @@ GOOGLE_CLIENT_SECRET: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 EMAIL_ADDRESS: str = os.environ["EMAIL_ADDRESS"]
 HEVY_API_KEY: str = os.environ.get("HEVY_API_KEY", "")
 GOOGLE_DRIVE_FOLDER_ID: str = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
+GMAIL_APP_PASSWORD: str = os.environ.get("GMAIL_APP_PASSWORD", "")
 
 # ---------------------------------------------------------------------------
 # 2. Load config.yaml
@@ -120,5 +121,15 @@ _claude = _program.get("claude", {})
 CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")
 CLAUDE_TEMPERATURE: float = _claude.get("temperature", 0.3)
 CLAUDE_MAX_TOKENS: int = _claude.get("max_tokens", 1000)
+
+# Email delivery (optional in config.yaml — sensible defaults)
+_email = _program.get("email", {})
+SEND_TIME: str = _email.get("send_time", "08:30")
+TIMEZONE: str = _email.get("timezone", "US/Central")
+
+# Logging (optional in config.yaml — sensible defaults)
+_logging = _program.get("logging", {})
+LOG_RETENTION_DAYS: int = _logging.get("retention_days", 30)
+LOG_DIR: str = _logging.get("log_dir", "logs")
 
 FITBIT_TOKEN_FILE: Path = Path(__file__).parent / "token_store.json"

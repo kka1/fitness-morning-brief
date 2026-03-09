@@ -112,3 +112,13 @@ sessions:
         sets: 3
         rep_range: "12-15"
         progression_lbs: 2.5
+
+# Email delivery
+email:
+  send_time: "08:30"       # Local time for daily brief
+  timezone: "US/Central"   # Your timezone (for launchd UTC conversion)
+
+# Logging
+logging:
+  retention_days: 30       # Days to keep log files
+  log_dir: "logs"          # Log directory (relative to project root)
