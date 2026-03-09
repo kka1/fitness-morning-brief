@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 11 of 13 (Credential & Token Security)
-Plan: 0 of ? in current phase (not yet planned)
-Status: Pending
-Last activity: 2026-03-09 -- Completed Phase 10 (Runtime Security Hardening) with verification passed
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-03-09 -- Completed 11-01-PLAN.md (Token Manager module)
 
-Progress: [███████████████████████░░░] 88% (23/26 plans complete)
+Progress: [████████████████████████░░] 92% (24/26 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 23
+- Total plans completed: 24
 - Average duration: -
 - Total execution time: -
 
@@ -37,10 +37,11 @@ Progress: [███████████████████████
 | 8 | 3/3 | ~10min | ~3.3min |
 | 9 | 2/2 | ~10min | ~5min |
 | 10 | 2/2 | ~5min | ~2.5min |
+| 11 | 1/3 | ~3min | ~3min |
 
 **Recent Trend:**
-- Last 5 plans: 09-01 ✓, 09-02 ✓, 10-01 ✓, 10-02 ✓
-- Trend: All plans complete. Phase 10 done.
+- Last 5 plans: 09-02 ✓, 10-01 ✓, 10-02 ✓, 11-01 ✓
+- Trend: Phase 11 in progress (1/3 plans complete).
 
 *Updated after each plan completion*
 
@@ -115,6 +116,17 @@ Recent decisions affecting current work:
 - [10-02]: Shape validation logs warnings and returns defaults (no exceptions from validation)
 - [10-02]: Unified 60s timeout across all external API calls (Fitbit, Withings, Hevy)
 - [10-02]: signal.alarm(180) global timeout for pipeline (Unix-only, appropriate for macOS launchd)
+- [post-phase]: Daily Targets section added as 5th brief section — Claude provides training/rest-day macros, hydration, step goal
+- [post-phase]: Session duration estimate added to workout header (~Xmin | N exercises)
+- [post-phase]: "None trend" replaced with human-readable fallback ("trend data building")
+- [post-phase]: MAINTENANCE sessions reframed positively ("lock in form, hit top of rep ranges")
+- [post-phase]: Coaching note prompt requires unique, data-specific insight (never generic)
+- [post-phase]: System prompt enforces 120-130g protein minimum (up from 2.0g/kg)
+- [post-phase]: Hallucination detector updated to strip bold/colons and filter nutrition terms (avoids false positives on Daily Targets)
+- [post-phase]: Withings queries today first (not yesterday) so morning weigh-ins aren't marked stale
+- [11-01]: ChainerBackend auto-selects best keyring (macOS Keychain on Mac, SecretService on Linux)
+- [11-01]: CryptFileKeyring imported lazily only when primary keyring raises NoKeyringError/KeyringError
+- [11-01]: Tokens stored as JSON strings via json.dumps/json.loads for keyring compatibility
 
 ### Pending Todos
 
@@ -128,5 +140,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 10-02-PLAN.md -- API response validation, absolute paths, pipeline timeout. Phase 10 complete.
+Stopped at: Completed 11-01-PLAN.md -- Token manager module with keychain storage and cryptfile fallback.
 Resume file: None
