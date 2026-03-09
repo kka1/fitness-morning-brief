@@ -211,6 +211,7 @@ def _refresh_withings_token(tokens: dict) -> dict:
             "client_secret": config.WITHINGS_CLIENT_SECRET,
             "refresh_token": tokens["refresh_token"],
         },
+        timeout=60,
     )
     resp.raise_for_status()
     result = resp.json()
@@ -220,7 +221,18 @@ def _refresh_withings_token(tokens: dict) -> dict:
             f"Withings token refresh failed (status={result.get('status')}): {result}"
         )
 
+    # SEC-05: Validate response shape before dict access
+    if not isinstance(result.get("body"), dict):
+        raise RuntimeError(
+            f"Withings token refresh: unexpected response shape (missing 'body' dict): {result}"
+        )
     body = result["body"]
+    for required_key in ("access_token", "refresh_token", "expires_in"):
+        if required_key not in body:
+            raise RuntimeError(
+                f"Withings token refresh: missing '{required_key}' in response body: {list(body.keys())}"
+            )
+
     new_tokens = {
         "access_token": body["access_token"],
         "refresh_token": body["refresh_token"],  # MUST save — Withings rotates refresh tokens
@@ -314,12 +326,22 @@ def _parse_measuregrps(measuregrps: list, is_stale: bool = False) -> BodyComposi
 
     Takes the most recent measurement group and extracts known measure types.
     """
-    latest = max(measuregrps, key=lambda g: g["date"])
+    latest = max(measuregrps, key=lambda g: g.get("date", 0))
+
+    # SEC-05: Validate measure group has expected "date" key
+    if "date" not in latest:
+        logger.warning("Withings _parse_measuregrps: unexpected response shape: missing 'date' key in measure group")
+        return BodyComposition(date=datetime.now(), is_stale=is_stale)
+
     measure_date = datetime.fromtimestamp(latest["date"])
 
     values = {}
     for measure in latest.get("measures", []):
-        mtype = measure.get("type")
+        # SEC-05: Validate each measure has required keys before access
+        if not isinstance(measure, dict) or "type" not in measure or "value" not in measure or "unit" not in measure:
+            logger.warning("Withings _parse_measuregrps: unexpected response shape: malformed measure entry: %s", measure)
+            continue
+        mtype = measure["type"]
         if mtype in MEASURE_TYPES:
             field_name = MEASURE_TYPES[mtype]
             values[field_name] = _decode_withings_value(
@@ -346,6 +368,7 @@ def _fetch_latest_withings(access_token: str) -> BodyComposition:
             "category": 1,
             "lastupdate": 0,
         },
+        timeout=60,
     )
     resp.raise_for_status()
     result = resp.json()
@@ -387,6 +410,7 @@ def fetch_withings_body_composition(target_date: date | None = None) -> BodyComp
                 "startdate": start_ts,
                 "enddate": end_ts,
             },
+            timeout=60,
         )
         resp.raise_for_status()
         result = resp.json()
@@ -396,7 +420,12 @@ def fetch_withings_body_composition(target_date: date | None = None) -> BodyComp
                 f"Withings API error (status={result.get('status')}): {result}"
             )
 
-        measuregrps = result.get("body", {}).get("measuregrps", [])
+        # SEC-05: Validate response shape
+        if not isinstance(result.get("body"), dict):
+            logger.warning("Withings body composition: unexpected response shape: %s", type(result.get("body")))
+            return BodyComposition(date=datetime.now())
+
+        measuregrps = result["body"].get("measuregrps", [])
         if not measuregrps:
             # No data for target date -- fall back to most recent reading
             return _fetch_latest_withings(access_token)
@@ -449,6 +478,7 @@ def fetch_withings_history(
                 "startdate": start_ts,
                 "enddate": end_ts,
             },
+            timeout=60,
         )
         resp.raise_for_status()
         result = resp.json()
@@ -458,17 +488,30 @@ def fetch_withings_history(
                 f"Withings API error (status={result.get('status')}): {result}"
             )
 
-        measuregrps = result.get("body", {}).get("measuregrps", [])
+        # SEC-05: Validate response shape
+        if not isinstance(result.get("body"), dict):
+            logger.warning("Withings history: unexpected response shape: %s", type(result.get("body")))
+            return []
+
+        measuregrps = result["body"].get("measuregrps", [])
         if not measuregrps:
             return []
 
         # Parse ALL measurement groups (not just latest)
         readings: list[BodyComposition] = []
         for grp in measuregrps:
+            # SEC-05: Validate each measure group has "date" key
+            if not isinstance(grp, dict) or "date" not in grp:
+                logger.warning("Withings history: unexpected response shape: malformed measure group: %s", grp)
+                continue
             measure_date = datetime.fromtimestamp(grp["date"])
             values: dict[str, float] = {}
             for measure in grp.get("measures", []):
-                mtype = measure.get("type")
+                # SEC-05: Validate each measure has required keys
+                if not isinstance(measure, dict) or "type" not in measure or "value" not in measure or "unit" not in measure:
+                    logger.warning("Withings history: unexpected response shape: malformed measure entry: %s", measure)
+                    continue
+                mtype = measure["type"]
                 if mtype in MEASURE_TYPES:
                     field_name = MEASURE_TYPES[mtype]
                     values[field_name] = _decode_withings_value(
@@ -533,6 +576,7 @@ def get_fitbit_client() -> fitbit.Fitbit:
         refresh_token=tokens["refresh_token"],
         expires_at=tokens.get("expires_at"),
         refresh_cb=_save_tokens,
+        timeout=60,
     )
 
 
@@ -547,8 +591,18 @@ def fetch_hrv(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
     try:
         url = f"https://api.fitbit.com/1/user/-/hrv/date/{date_str}.json"
         resp = client.make_request(url)
+        # SEC-05: Validate response shape
+        if not isinstance(resp, dict):
+            logger.warning("Fitbit HRV: unexpected response shape: expected dict, got %s", type(resp))
+            return {"daily_rmssd": None, "deep_rmssd": None}
         hrv_data = resp.get("hrv", [])
-        if hrv_data and "value" in hrv_data[0]:
+        if not isinstance(hrv_data, list):
+            logger.warning("Fitbit HRV: unexpected response shape: 'hrv' is %s, expected list", type(hrv_data))
+            return {"daily_rmssd": None, "deep_rmssd": None}
+        if hrv_data:
+            if not isinstance(hrv_data[0], dict) or "value" not in hrv_data[0]:
+                logger.warning("Fitbit HRV: unexpected response shape: first item missing 'value' key: %s", hrv_data[0])
+                return {"daily_rmssd": None, "deep_rmssd": None}
             value = hrv_data[0]["value"]
             return {
                 "daily_rmssd": value.get("dailyRmssd"),
@@ -570,9 +624,22 @@ def fetch_resting_hr(client: fitbit.Fitbit, target_date: date | None = None) -> 
     try:
         url = f"https://api.fitbit.com/1/user/-/activities/heart/date/{date_str}/1d.json"
         resp = client.make_request(url)
+        # SEC-05: Validate response shape
+        if not isinstance(resp, dict):
+            logger.warning("Fitbit resting HR: unexpected response shape: expected dict, got %s", type(resp))
+            return default
         heart_data = resp.get("activities-heart", [])
+        if not isinstance(heart_data, list):
+            logger.warning("Fitbit resting HR: unexpected response shape: 'activities-heart' is %s, expected list", type(heart_data))
+            return default
         if heart_data:
+            if not isinstance(heart_data[0], dict):
+                logger.warning("Fitbit resting HR: unexpected response shape: first item is %s, expected dict", type(heart_data[0]))
+                return default
             value = heart_data[0].get("value", {})
+            if not isinstance(value, dict):
+                logger.warning("Fitbit resting HR: unexpected response shape: 'value' is %s, expected dict", type(value))
+                return default
             rhr = value.get("restingHeartRate")
             zones = {"fat_burn": None, "cardio": None, "peak": None}
             zone_name_map = {"Fat Burn": "fat_burn", "Cardio": "cardio", "Peak": "peak"}
@@ -611,22 +678,37 @@ def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
         date_str = target.strftime("%Y-%m-%d")
         url = f"https://api.fitbit.com/1.2/user/-/sleep/date/{date_str}.json"
         resp = client.make_request(url)
+        # SEC-05: Validate response shape
+        if not isinstance(resp, dict):
+            logger.warning("Fitbit sleep: unexpected response shape: expected dict, got %s", type(resp))
+            return result
         sleep_log = resp.get("sleep", [])
+        if not isinstance(sleep_log, list):
+            logger.warning("Fitbit sleep: unexpected response shape: 'sleep' is %s, expected list", type(sleep_log))
+            return result
         if sleep_log:
-            main_sleep = max(sleep_log, key=lambda s: s.get("duration", 0))
+            main_sleep = max(sleep_log, key=lambda s: s.get("duration", 0) if isinstance(s, dict) else 0)
+            if not isinstance(main_sleep, dict):
+                logger.warning("Fitbit sleep: unexpected response shape: sleep entry is %s, expected dict", type(main_sleep))
+                return result
             minutes = main_sleep.get("minutesAsleep", 0)
             result["sleep_hours"] = round(minutes / 60, 1)
             result["efficiency"] = main_sleep.get("efficiency")
 
-            summary = main_sleep.get("levels", {}).get("summary", {})
-            result["deep_minutes"] = summary.get("deep", {}).get("minutes")
-            result["rem_minutes"] = summary.get("rem", {}).get("minutes")
-            result["light_minutes"] = summary.get("light", {}).get("minutes")
-            result["wake_minutes"] = summary.get("wake", {}).get("minutes")
-            result["wake_count"] = summary.get("wake", {}).get("count")
-            result["deep_avg_minutes"] = summary.get("deep", {}).get("thirtyDayAvgMinutes")
-            result["rem_avg_minutes"] = summary.get("rem", {}).get("thirtyDayAvgMinutes")
-            result["wake_avg_minutes"] = summary.get("wake", {}).get("thirtyDayAvgMinutes")
+            levels = main_sleep.get("levels")
+            if not isinstance(levels, dict):
+                logger.warning("Fitbit sleep: unexpected response shape: 'levels' is %s, expected dict", type(levels))
+                # Still have duration/efficiency, just skip stages
+            else:
+                summary = levels.get("summary", {})
+                result["deep_minutes"] = summary.get("deep", {}).get("minutes")
+                result["rem_minutes"] = summary.get("rem", {}).get("minutes")
+                result["light_minutes"] = summary.get("light", {}).get("minutes")
+                result["wake_minutes"] = summary.get("wake", {}).get("minutes")
+                result["wake_count"] = summary.get("wake", {}).get("count")
+                result["deep_avg_minutes"] = summary.get("deep", {}).get("thirtyDayAvgMinutes")
+                result["rem_avg_minutes"] = summary.get("rem", {}).get("thirtyDayAvgMinutes")
+                result["wake_avg_minutes"] = summary.get("wake", {}).get("thirtyDayAvgMinutes")
 
             result["sleep_quality_score"] = _compute_sleep_quality(result)
     except Exception as e:

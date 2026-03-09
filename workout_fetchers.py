@@ -4,7 +4,7 @@ Fetches workouts from the Hevy API with pagination, or parses a Strong app
 CSV export as fallback.  Converts to WorkoutSession/ExerciseSet dataclasses
 and syncs to WorkoutStore (SQLite).
 
-Fallback chain (sync_workouts): Hevy API -> Strong CSV -> cached SQLite.
+Fallback chain (sync_workouts): Hevy API -> Drive CSV download + parse -> local CSV parse -> cached SQLite.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def fetch_hevy_workouts(
                 f"{HEVY_BASE_URL}/v1/workouts",
                 headers=headers,
                 params=params,
-                timeout=30,
+                timeout=60,
             )
             resp.raise_for_status()
         except requests.RequestException as e:
@@ -406,8 +406,24 @@ def sync_workouts(store: WorkoutStore) -> dict:
             }
         print("Hevy sync returned 0 workouts, trying Strong CSV fallback...")
 
-    # Step 2: Try Strong CSV
+    # Step 2: Try downloading latest CSV from Google Drive
     csv_path = config.STRONG_CSV_PATH
+    if config.GOOGLE_DRIVE_FOLDER_ID:
+        print("Attempting Google Drive CSV download...")
+        from drive_fetcher import download_latest_csv
+        if download_latest_csv(config.GOOGLE_DRIVE_FOLDER_ID, csv_path):
+            count = sync_strong_csv(store, csv_path)
+            if count > 0:
+                return {
+                    "source": "drive_csv",
+                    "count": count,
+                    "cached_count": store.get_workout_count(),
+                }
+            print("Drive CSV parsed 0 workouts, trying local CSV fallback...")
+        else:
+            print("Drive download failed, trying local CSV fallback...")
+
+    # Step 3: Try local Strong CSV
     if os.path.exists(csv_path):
         print(f"Attempting Strong CSV import from {csv_path}...")
         count = sync_strong_csv(store, csv_path)
@@ -419,7 +435,7 @@ def sync_workouts(store: WorkoutStore) -> dict:
             }
         print("Strong CSV returned 0 workouts, falling back to cached data...")
 
-    # Step 3: Fall back to cached data
+    # Step 4: Fall back to cached data
     cached_count = store.get_workout_count()
     if cached_count > 0:
         print(f"Using {cached_count} cached workouts from SQLite")
