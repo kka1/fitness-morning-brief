@@ -476,23 +476,6 @@ class SessionPlan:
     reasoning: str = ""  # why today is rest/workout/deload
 
 
-def determine_next_session(last_session_key: str | None, sessions: dict) -> dict:
-    """Cycle through sorted session keys: 1→2→3→1... (or A→B→C→A...).
-
-    Returns {"session_key": str, "session": dict}.
-    Kept for backward compatibility -- Phase 7 prompt builder references this.
-    """
-    keys = sorted(sessions.keys(), key=str)
-
-    if last_session_key is None or str(last_session_key) not in [str(k) for k in keys]:
-        next_key = keys[0]
-    else:
-        str_keys = [str(k) for k in keys]
-        idx = str_keys.index(str(last_session_key))
-        next_key = keys[(idx + 1) % len(keys)]
-
-    return {"session_key": next_key, "session": sessions[next_key]}
-
 
 def _match_session_key(workout_title: str, sessions: dict) -> str | None:
     """Match a workout title to a session key from config.
@@ -961,56 +944,6 @@ def _parse_rep_range(rep_range: str) -> tuple[int | None, int | None]:
         return None, None
 
 
-def _per_exercise_advice(
-    ex: dict,
-    prev: dict | None,
-    readiness_status: str,
-) -> str:
-    """Generate per-exercise prescription based on last performance and readiness.
-
-    Args:
-        ex: Exercise config dict with name, sets, rep_range, progression_lbs.
-        prev: Dict with weight_lbs, reps, sets from last session. None if no history.
-        readiness_status: "green", "yellow", or "red".
-
-    Returns:
-        Formatted string like "2x8-10 @ 85lb (increase weight +5lb — hit 10 reps last time)"
-    """
-    name = sanitize_prompt_text(ex["name"], max_length=100)
-    sets = ex["sets"]
-    rep_range = ex["rep_range"]
-    _, top_reps = _parse_rep_range(rep_range)
-    prog_lbs = ex.get("progression_lbs")
-    prog_str = ex.get("progression", "")
-
-    if prev is None:
-        return f"  - {name}: {sets}x{rep_range} (no previous data — start conservative)"
-
-    w = prev.get("weight_lbs")
-    r = prev.get("reps")
-    w_str = f"{w}lb" if w else "bodyweight"
-    r_str = f"x{r}" if r else ""
-
-    if readiness_status in ("yellow", "red"):
-        if readiness_status == "red" and w:
-            deload_w = round(w * 0.7, 1)
-            return f"  - {name}: {sets}x{rep_range} @ {deload_w}lb (deload — last: {w_str}{r_str})"
-        return f"  - {name}: {sets}x{rep_range} @ {w_str} (maintain — last: {w_str}{r_str})"
-
-    # Green day — per-exercise progression logic
-    if top_reps is not None and r is not None and r >= top_reps:
-        # Hit top of rep range — ready to increase weight
-        if prog_lbs and w:
-            new_w = round(w + prog_lbs, 1)
-            return f"  - {name}: {sets}x{rep_range} @ {new_w}lb (INCREASE — hit {r} reps at {w_str})"
-        elif prog_str:
-            return f"  - {name}: {sets}x{rep_range} ({prog_str} — hit {r} reps at {w_str})"
-        else:
-            return f"  - {name}: {sets}x{rep_range} @ {w_str} (increase — hit top of range)"
-    else:
-        # Didn't hit top of range — repeat same weight, aim for more reps
-        return f"  - {name}: {sets}x{rep_range} @ {w_str} (repeat — last: {r} reps, aim for {top_reps})"
-
 
 def format_session_plan(
     next_session: dict | None = None,
@@ -1075,31 +1008,22 @@ def format_session_plan(
 
         return "\n".join(lines)
 
-    # Legacy path (backward compat)
+    # Legacy path (no session_plan provided)
     if next_session is None:
         return "Rest day"
 
     key = next_session["session_key"]
     session = next_session["session"]
-    lw = last_weights or {}
 
     safe_session_name = sanitize_prompt_text(session['name'], max_length=200)
     num_exercises = len(session.get("exercises", []))
-    # Estimate ~7 min per exercise (warm-up + working sets + rest)
     est_minutes = num_exercises * 7
     duration_tag = f"~{est_minutes} min | {num_exercises} exercises"
 
-    if readiness_status == "green":
-        header = f"Session {key}: {safe_session_name} ({duration_tag})"
-    elif readiness_status == "yellow":
-        header = f"Session {key}: {safe_session_name} ({duration_tag}) — Lock in form, hit top of rep ranges to unlock progression next session"
-    else:
-        header = f"Session {key}: {safe_session_name} ({duration_tag}) — DELOAD (reduce to ~70% weight)"
-
+    header = f"Session {key}: {safe_session_name} ({duration_tag})"
     lines = [header]
-    for ex in session["exercises"]:
-        prev = lw.get(ex["name"])
-        lines.append(_per_exercise_advice(ex, prev, readiness_status))
+    for ex in session.get("exercises", []):
+        lines.append(f"  - {sanitize_prompt_text(ex['name'], max_length=100)}: {ex['sets']}x{ex['rep_range']}")
 
     return "\n".join(lines)
 

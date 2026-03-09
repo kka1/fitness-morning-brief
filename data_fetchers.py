@@ -406,7 +406,7 @@ def fetch_withings_body_composition(target_date: date | None = None) -> BodyComp
         return _parse_measuregrps(measuregrps, is_stale=False)
 
     except Exception as e:
-        print(f"Withings fetch error: {e}")
+        logger.warning("Withings fetch error (returning empty): %s", e)
         return BodyComposition(date=datetime.now())
 
 
@@ -505,7 +505,7 @@ def fetch_withings_history(
         return readings
 
     except Exception as e:
-        print(f"Withings history fetch error: {e}")
+        logger.warning("Withings history fetch error: %s", e)
         return []
 
 
