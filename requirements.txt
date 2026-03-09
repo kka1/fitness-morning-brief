@@ -1,0 +1,9 @@
+python-dotenv>=1.0
+pyyaml>=6.0
+requests>=2.31
+fitbit>=0.3.1
+anthropic>=0.39
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.1
+keyring>=24.0
+keyrings.cryptfile>=1.3
