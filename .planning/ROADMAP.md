@@ -24,7 +24,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 10: Runtime Security Hardening** - [GAP] CSV sanitization, API response validation, absolute paths, PII audit, global timeouts
 - [ ] **Phase 11: Credential & Token Security** - [GAP] Keychain token storage, file permissions, pre-commit hooks, pinned dependencies
 - [ ] **Phase 12: Operations Security & Documentation** - [GAP] Drive scope narrowing, credential rotation guide, log auto-deletion, account isolation docs
-- [ ] **Phase 13: Tech Debt Cleanup** - Wire orphaned coaching functions, fix E2E test architecture, Withings logging
+- [x] **Phase 13: Tech Debt Cleanup** - Wire orphaned coaching functions, fix E2E test architecture, Withings logging
 
 ## Phase Details
 
@@ -233,8 +233,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 13-01-PLAN.md — Wire determine_today_plan + SessionPlan into pipeline, update format_session_plan, rest day behavior, logging fix
-- [ ] 13-02-PLAN.md — Rewrite test_e2e.py as subprocess-based black-box test
+- [x] 13-01-PLAN.md — Wire determine_today_plan + SessionPlan into pipeline, update format_session_plan, rest day behavior, logging fix
+- [x] 13-02-PLAN.md — Rewrite test_e2e.py as subprocess-based black-box test
 
 ## Progress
 
@@ -256,4 +256,4 @@ Note: Phases 10, 11, and 12 can execute in parallel (all depend only on Phase 9)
 | 10. Runtime Security Hardening | 2/2 | Complete | 2026-03-09 |
 | 11. Credential & Token Security | 3/3 | Complete | 2026-03-09 |
 | 12. Operations Security & Docs | 1/1 | Complete | 2026-03-09 |
-| 13. Tech Debt Cleanup | 0/2 | In Progress | — |
+| 13. Tech Debt Cleanup | 2/2 | Complete | 2026-03-09 |
