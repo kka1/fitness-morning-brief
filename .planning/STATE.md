@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 13 of 13 (Tech Debt Cleanup)
-Plan: 0 of ? in current phase (not yet planned)
-Status: Pending
-Last activity: 2026-03-09 -- Completed Phase 11 and Phase 12 in parallel (both verified)
+Plan: 1 of 2 in current phase
+Status: In progress
+Last activity: 2026-03-09 -- Completed 13-01-PLAN.md (pipeline wiring & cleanup)
 
-Progress: [████████████████████████████] 100% (28/28 plans complete)
+Progress: [█████████████████████████████] 97% (29/30 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 28
+- Total plans completed: 29
 - Average duration: -
 - Total execution time: -
 
@@ -39,10 +39,11 @@ Progress: [███████████████████████
 | 10 | 2/2 | ~5min | ~2.5min |
 | 11 | 3/3 | ~8min | ~2.7min |
 | 12 | 1/1 | ~3min | ~3min |
+| 13 | 1/2 | ~5min | ~5min |
 
 **Recent Trend:**
-- Last 5 plans: 11-01 ✓, 11-03 ✓, 12-01 ✓, 11-02 ✓
-- Trend: All 28 plans complete. Phases 11 & 12 done. Only Phase 13 (Tech Debt) remaining.
+- Last 5 plans: 11-03 ✓, 12-01 ✓, 11-02 ✓, 13-01 ✓
+- Trend: 29/30 plans complete. Phase 13 Plan 02 remaining.
 
 *Updated after each plan completion*
 
@@ -89,7 +90,10 @@ Recent decisions affecting current work:
 - [06-03]: Config.yaml uses int keys (1/2/3) for sessions; _session_key_lookup() handles int/str transparently
 - [06-03]: Bodyweight exercises (progression: "+1 rep") handled with increment_lbs=0, skip weight-based overload
 - [06-03]: Stall detection uses weight comparison across 3 sessions (not volume), triggers 10% auto-deload
-- [06-03]: determine_next_session() kept for backward compatibility; determine_today_plan() is the upgrade
+- [06-03]: determine_next_session() removed in 13-01; determine_today_plan() is the sole session planning function
+- [13-01]: SessionPlan flows through entire pipeline: determine_today_plan -> format_session_plan -> build_user_prompt -> Claude prompt
+- [13-01]: Rest days skip workout sync, use "Recovery Day Brief" email subject, include tomorrow's preview with stall/deload reasoning
+- [13-01]: determine_next_session() and _per_exercise_advice() deleted from engine.py
 - [07-01]: Claude config section is fully optional with defaults -- existing config.yaml files work without modification
 - [07-01]: call_claude() returns (text, stop_reason) tuple -- callers updated in Plan 02
 - [07-01]: Removed ## Daily Targets section from system prompt -- locked to 4 sections only
@@ -149,5 +153,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed Phase 11 (Credential & Token Security) and Phase 12 (Operations Security & Documentation). Phase 13 (Tech Debt Cleanup) is next.
+Stopped at: Completed 13-01-PLAN.md (pipeline wiring & cleanup). Phase 13 Plan 02 remaining.
 Resume file: None
