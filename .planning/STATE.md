@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-03-04)
 ## Current Position
 
 Phase: 10 of 13 (Runtime Security Hardening)
-Plan: 1 of 2 in current phase
-Status: In progress
-Last activity: 2026-03-09 -- Completed 10-01-PLAN.md (prompt injection sanitization + PII audit)
+Plan: 2 of 2 in current phase
+Status: Phase complete
+Last activity: 2026-03-09 -- Completed 10-02-PLAN.md (API response validation, absolute paths, pipeline timeout)
 
-Progress: [██████████████████████░░░░] 85% (22/26 plans complete)
+Progress: [███████████████████████░░░] 88% (23/26 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 22
+- Total plans completed: 23
 - Average duration: -
 - Total execution time: -
 
@@ -36,11 +36,11 @@ Progress: [██████████████████████░
 | 7 | 2/2 | ~5min | ~2.5min |
 | 8 | 3/3 | ~10min | ~3.3min |
 | 9 | 2/2 | ~10min | ~5min |
-| 10 | 1/2 | ~2min | ~2min |
+| 10 | 2/2 | ~5min | ~2.5min |
 
 **Recent Trend:**
-- Last 5 plans: 08-03 ✓, 09-01 ✓, 09-02 ✓, 10-01 ✓
-- Trend: All plans complete
+- Last 5 plans: 09-01 ✓, 09-02 ✓, 10-01 ✓, 10-02 ✓
+- Trend: All plans complete. Phase 10 done.
 
 *Updated after each plan completion*
 
@@ -112,6 +112,9 @@ Recent decisions affecting current work:
 - [09-01]: All-sources-failed sends error-only email, not a brief
 - [09-01]: DATA AVAILABILITY section prepended to Claude prompt only when at least one source is non-OK
 - [10-01]: Exercise name max_length=100, session title max_length=200, profile fields 10-50 chars for sanitization
+- [10-02]: Shape validation logs warnings and returns defaults (no exceptions from validation)
+- [10-02]: Unified 60s timeout across all external API calls (Fitbit, Withings, Hevy)
+- [10-02]: signal.alarm(180) global timeout for pipeline (Unix-only, appropriate for macOS launchd)
 
 ### Pending Todos
 
@@ -125,5 +128,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 10-01-PLAN.md -- Prompt injection sanitization and PII audit for Claude prompts.
+Stopped at: Completed 10-02-PLAN.md -- API response validation, absolute paths, pipeline timeout. Phase 10 complete.
 Resume file: None
