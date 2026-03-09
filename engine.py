@@ -12,6 +12,52 @@ import config
 
 
 # ---------------------------------------------------------------------------
+# 0. Prompt text sanitization (SEC-04: CSV sanitization)
+# ---------------------------------------------------------------------------
+
+
+def sanitize_prompt_text(text: str, max_length: int = 200) -> str:
+    """Sanitize user-sourced text before inclusion in Claude prompts.
+
+    Strips control characters, prompt injection role markers, and XML-like
+    tags that could interfere with Claude parsing. Preserves parentheses,
+    hyphens, slashes, and other characters common in exercise names
+    (e.g., 'Push-up (Assisted)', 'Single-Leg RDL', 'Lat Pulldown (Wide)').
+
+    Args:
+        text: Raw user-sourced string (workout title, exercise name, etc.).
+        max_length: Maximum allowed length after sanitization (default 200).
+
+    Returns:
+        Sanitized string, stripped and truncated to max_length.
+    """
+    if not isinstance(text, str):
+        return str(text)[:max_length].strip()
+
+    # 1. Remove control characters except newline (\n) and tab (\t)
+    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', text)
+
+    # 2. Remove prompt injection role markers at line starts
+    text = re.sub(
+        r'(^|\n)\s*(system|assistant|user|human)\s*:',
+        r'\1',
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    # 3. Remove XML-like tags that could interfere with Claude parsing
+    text = re.sub(
+        r'<(/?)(?:system|assistant|user|instructions?|prompt)>',
+        '',
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    # 4. Truncate and strip
+    return text[:max_length].strip()
+
+
+# ---------------------------------------------------------------------------
 # 1. Readiness scoring
 # ---------------------------------------------------------------------------
 
@@ -789,12 +835,19 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         readiness_status: "green", "yellow", or "red" — adjusts loading advice.
     """
     p = config.USER_PROFILE
+    # Sanitize user profile fields (user-sourced from config.yaml)
+    safe_age = sanitize_prompt_text(str(p.get('age', 'unknown')), max_length=10)
+    safe_gender = sanitize_prompt_text(str(p.get('gender', 'unknown')), max_length=20)
+    safe_height = sanitize_prompt_text(str(p.get('height_cm', 'unknown')), max_length=10)
+    safe_experience = sanitize_prompt_text(str(p.get('training_experience', 'unknown')), max_length=50)
+    safe_goal = sanitize_prompt_text(str(config.GOAL), max_length=100)
+
     base = (
         "You are an aggressive but evidence-based strength and body recomposition coach.\n"
-        f"The user is a {p.get('age', 'unknown')}-year-old {p.get('gender', 'unknown')}, "
-        f"{p.get('height_cm', 'unknown')}cm tall, {p.get('training_experience', 'unknown')} lifter.\n"
+        f"The user is a {safe_age}-year-old {safe_gender}, "
+        f"{safe_height}cm tall, {safe_experience} lifter.\n"
         f"They train {config.TRAINING_DAYS_PER_WEEK}x/week full body. "
-        f"Their goal is {config.GOAL}.\n"
+        f"Their goal is {safe_goal}.\n"
         "You will receive today's biometric data, recent workout history with per-exercise "
         "progression advice, and body composition data.\n"
         "Tailor your advice to their age, sex, and experience level.\n"
@@ -895,7 +948,7 @@ def _per_exercise_advice(
     Returns:
         Formatted string like "2x8-10 @ 85lb (increase weight +5lb — hit 10 reps last time)"
     """
-    name = ex["name"]
+    name = sanitize_prompt_text(ex["name"], max_length=100)
     sets = ex["sets"]
     rep_range = ex["rep_range"]
     _, top_reps = _parse_rep_range(rep_range)
@@ -950,12 +1003,13 @@ def format_session_plan(
     session = next_session["session"]
     lw = last_weights or {}
 
+    safe_session_name = sanitize_prompt_text(session['name'], max_length=200)
     if readiness_status == "green":
-        header = f"Session {key}: {session['name']}"
+        header = f"Session {key}: {safe_session_name}"
     elif readiness_status == "yellow":
-        header = f"Session {key}: {session['name']} — MAINTENANCE (no progression today)"
+        header = f"Session {key}: {safe_session_name} — MAINTENANCE (no progression today)"
     else:
-        header = f"Session {key}: {session['name']} — DELOAD (reduce to ~70% weight)"
+        header = f"Session {key}: {safe_session_name} — DELOAD (reduce to ~70% weight)"
 
     lines = [header]
     for ex in session["exercises"]:
@@ -980,7 +1034,7 @@ def format_session_history(sessions) -> str:
         if session.duration_seconds:
             mins = session.duration_seconds // 60
             dur = f" ({mins}min)"
-        lines.append(f"{session_date} | {session.title}{dur}")
+        lines.append(f"{session_date} | {sanitize_prompt_text(session.title, max_length=200)}{dur}")
 
         # Group sets by exercise name, preserving order
         exercises: dict[str, list] = {}
@@ -988,6 +1042,7 @@ def format_session_history(sessions) -> str:
             exercises.setdefault(s.exercise_name, []).append(s)
 
         for ex_name, sets in exercises.items():
+            safe_name = sanitize_prompt_text(ex_name, max_length=100)
             # Find best set by weight
             weighted = [s for s in sets if s.weight_kg is not None]
             if weighted:
@@ -995,7 +1050,7 @@ def format_session_history(sessions) -> str:
                 lbs = round(best.weight_kg * 2.20462, 1) if best.weight_kg else "?"
                 reps_str = f"x{best.reps}" if best.reps else ""
                 lines.append(
-                    f"  - {ex_name}: {len(sets)} sets, best {lbs}lb{reps_str}"
+                    f"  - {safe_name}: {len(sets)} sets, best {lbs}lb{reps_str}"
                 )
             else:
                 # Bodyweight or timed exercises
@@ -1003,12 +1058,12 @@ def format_session_history(sessions) -> str:
                 repped = [s for s in sets if s.reps]
                 if timed:
                     best_dur = max(s.duration_seconds for s in timed)
-                    lines.append(f"  - {ex_name}: {len(sets)} sets, best {best_dur}s")
+                    lines.append(f"  - {safe_name}: {len(sets)} sets, best {best_dur}s")
                 elif repped:
                     best_reps = max(s.reps for s in repped)
-                    lines.append(f"  - {ex_name}: {len(sets)} sets, best {best_reps} reps")
+                    lines.append(f"  - {safe_name}: {len(sets)} sets, best {best_reps} reps")
                 else:
-                    lines.append(f"  - {ex_name}: {len(sets)} sets")
+                    lines.append(f"  - {safe_name}: {len(sets)} sets")
 
         lines.append("")  # blank line between sessions
 
@@ -1061,7 +1116,7 @@ def format_exercise_trends(exercise_names: list[str], store) -> str:
             direction = "flat"
 
         trend_str = " -> ".join(entries)
-        lines.append(f"  {name}: {trend_str} ({direction})")
+        lines.append(f"  {sanitize_prompt_text(name, max_length=100)}: {trend_str} ({direction})")
 
     if not lines:
         return "No multi-session trend data yet"
@@ -1224,13 +1279,19 @@ def build_user_prompt(
                 "Do not invent or hallucinate values for missing data.\n"
             )
 
+    # Sanitize user profile fields (user-sourced from config.yaml)
+    safe_age = sanitize_prompt_text(str(p.get('age', 'unknown')), max_length=10)
+    safe_gender = sanitize_prompt_text(str(p.get('gender', 'unknown')), max_length=20)
+    safe_height = sanitize_prompt_text(str(p.get('height_cm', 'unknown')), max_length=10)
+    safe_experience = sanitize_prompt_text(str(p.get('training_experience', 'unknown')), max_length=50)
+
     return f"""\
 Today's date: {today}
 Days since last workout: {days_str}
 
 PROFILE
-- Age: {p.get('age', 'unknown')}, Gender: {p.get('gender', 'unknown')}, Height: {p.get('height_cm', 'unknown')}cm
-- Training experience: {p.get('training_experience', 'unknown')}
+- Age: {safe_age}, Gender: {safe_gender}, Height: {safe_height}cm
+- Training experience: {safe_experience}
 {data_avail_section}
 BIOMETRICS
 - HRV: {_val(hrv_today, 'ms')} (14-day avg: {_val(hrv_avg, 'ms')}) -> {hrv_status}
