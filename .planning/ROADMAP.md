@@ -128,7 +128,7 @@ Plans:
 **Requirements**: AI-01, AI-02, AI-03
 **Success Criteria** (what must be TRUE):
   1. Prompt includes all biometric data, last 3 sessions, PRs, body comp trends, readiness verdict, and today's plan
-  2. Claude response contains exactly 4 sections: Readiness, Today's Session, Body Recomp Pulse, One Coaching Note
+  2. Claude response contains exactly 5 sections: Readiness, Today's Session, Daily Targets, Body Recomp Pulse, One Coaching Note
   3. Claude's exercise recommendations reference only exercises in the user's program (no invented exercises)
   4. Claude's weight/rep targets match the progressive overload numbers computed by the engine (not hallucinated)
 **Plans**: 2 plans
@@ -196,6 +196,12 @@ Plans:
   2. `.env` and `token_store.json` created with chmod 600 (owner-only read/write) permissions
   3. Pre-commit hook rejects commits containing API key patterns (`sk-ant-`, OAuth tokens, client secrets)
   4. All Python dependencies in `requirements.txt` pinned to exact versions (no `>=` ranges)
+**Plans**: 3 plans
+
+Plans:
+- [x] 11-01-PLAN.md — Keychain-backed token_manager.py with cryptfile fallback and JSON migration
+- [x] 11-02-PLAN.md — Wire all 9 callsites across 5 files to use token_manager
+- [x] 11-03-PLAN.md — Pre-commit secret detection, chmod 600 enforcement, exact-pinned dependencies
 
 ### Phase 12: Operations Security & Documentation
 **Goal**: Deployment follows security best practices with narrowed OAuth scopes, credential rotation guidance, and automated log hygiene
@@ -204,11 +210,15 @@ Plans:
 **Gap Closure**: Closes 6 gaps from v1 audit
 **Success Criteria** (what must be TRUE):
   1. Setup guide documents using a dedicated Google account (not personal) for OAuth
-  2. Google Drive OAuth scope narrowed to `drive.file` (app-created/opened files only)
+  2. Google Drive OAuth scope documented — `drive.readonly` kept on dedicated account (drive.file breaks CSV workflow; account isolation provides equivalent security)
   3. Setup guide documents Withings developer app registration under separate email
   4. Credential rotation guide exists with instructions for each service and quarterly rotation reminder
   5. Setup guide documents creating a dedicated OS user for cron/launchd execution
   6. Log files auto-deleted after 30 days via log rotation config or cleanup script
+**Plans**: 1 plan
+
+Plans:
+- [x] 12-01-PLAN.md — Security guide covering account isolation, credential rotation, OS user, and log hygiene
 
 ### Phase 13: Tech Debt Cleanup
 **Goal**: Wire orphaned coaching functions into the pipeline, fix E2E test architecture, and standardize logging
@@ -239,6 +249,6 @@ Note: Phases 10, 11, and 12 can execute in parallel (all depend only on Phase 9)
 | 8. Email Delivery & Operations | 3/3 | Complete | 2026-03-09 |
 | 9. Graceful Degradation & End-to-End | 2/2 | Complete | 2026-03-09 |
 | 10. Runtime Security Hardening | 2/2 | Complete | 2026-03-09 |
-| 11. Credential & Token Security | 0/? | Pending | — |
-| 12. Operations Security & Docs | 0/? | Pending | — |
+| 11. Credential & Token Security | 3/3 | Complete | 2026-03-09 |
+| 12. Operations Security & Docs | 1/1 | Complete | 2026-03-09 |
 | 13. Tech Debt Cleanup | 0/? | Pending | — |

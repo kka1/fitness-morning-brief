@@ -34,8 +34,13 @@
 ### AI Brief
 
 - [x] **AI-01**: Pipeline builds structured prompt with all biometric, workout, and body comp data and sends to Claude API (claude-sonnet-4-20250514)
-- [x] **AI-02**: Claude response includes 4 sections: Readiness verdict, Today's Session (or rest day rec), Body Recomp Pulse, One Coaching Note
+- [x] **AI-02**: Claude response includes 5 sections: Readiness verdict, Today's Session (or rest day rec), Daily Targets (training/rest-day macros, hydration, step goal), Body Recomp Pulse, One Coaching Note
 - [x] **AI-03**: Prompt pins Claude to specific numbers from the data and constrains exercises to user's program
+- [x] **AI-04**: Workout header includes session duration estimate and exercise count (e.g., "~45 min | 6 exercises | Full Body 1")
+- [x] **AI-05**: Body Recomp Pulse shows human-readable fallback when trend data is insufficient (e.g., "Weight stable at 118lb. Expect meaningful trend data in 2-3 weeks.") instead of raw "None trend"
+- [x] **AI-06**: MAINTENANCE sessions framed positively ("lock in form, hit top of rep ranges to unlock progression") instead of demotivating "no progression today"
+- [x] **AI-07**: Coaching note must be unique and specific to today's data (form cue for heaviest lift, sleep-based recovery insight, etc.) — never generic
+- [x] **AI-08**: System prompt enforces 120-130g daily protein minimum for body recomp clients
 
 ### Delivery & Operations
 
@@ -54,21 +59,21 @@
 
 ### Security
 
-- [ ] **SEC-01**: OAuth tokens stored using system keychain (`keyring` library) instead of plaintext JSON; fall back to encrypted file if keychain unavailable
-- [ ] **SEC-02**: `.env` and `token_store.json` files created with `chmod 600` (owner-only read/write) permissions
-- [ ] **SEC-03**: Pre-commit hook rejects commits containing API key patterns (e.g., `sk-ant-`, OAuth tokens, client secrets)
+- [x] **SEC-01**: OAuth tokens stored using system keychain (`keyring` library) instead of plaintext JSON; fall back to encrypted file if keychain unavailable
+- [x] **SEC-02**: `.env` and `token_store.json` files created with `chmod 600` (owner-only read/write) permissions
+- [x] **SEC-03**: Pre-commit hook rejects commits containing API key patterns (e.g., `sk-ant-`, OAuth tokens, client secrets)
 - [x] **SEC-04**: Strong CSV input sanitized before prompt inclusion — strip/escape content that could act as prompt injection
 - [x] **SEC-05**: All external API responses validated for expected shape before use (Withings, Google Fit, Hevy)
-- [ ] **SEC-06**: Python dependencies pinned to exact versions in `requirements.txt` (no `>=` ranges)
+- [x] **SEC-06**: Python dependencies pinned to exact versions in `requirements.txt` (no `>=` ranges)
 - [x] **SEC-07**: Config loader uses absolute paths so cron execution doesn't break file resolution
 - [x] **SEC-08**: No personally identifiable information (name, email) included in Claude API prompts
-- [ ] **SEC-09**: Google OAuth scoped to a dedicated Google account (not personal), isolating Drive/Gmail access from primary account
-- [ ] **SEC-10**: Google Drive scope narrowed to `drive.file` (app-created/opened files only) instead of `drive.readonly`
-- [ ] **SEC-11**: Withings developer app registered under a separate email, not the primary Withings account
-- [ ] **SEC-12**: Setup guide documents how to rotate each credential (Anthropic key, Google OAuth, Withings OAuth) with quarterly rotation reminder
+- [x] **SEC-09**: Google OAuth scoped to a dedicated Google account (not personal), isolating Drive/Gmail access from primary account
+- [x] **SEC-10**: Google Drive scope documented — `drive.readonly` kept on dedicated account (`drive.file` breaks CSV workflow; account isolation provides equivalent security)
+- [x] **SEC-11**: Withings developer app registered under a separate email, not the primary Withings account
+- [x] **SEC-12**: Setup guide documents how to rotate each credential (Anthropic key, Google OAuth, Withings OAuth) with quarterly rotation reminder
 - [x] **SEC-13**: Pipeline enforces a global timeout (60 seconds) so hung API calls don't leave zombie processes
-- [ ] **SEC-14**: Cron job runs as a dedicated OS user with minimal permissions, not the user's main login
-- [ ] **SEC-15**: Log files auto-deleted after 30 days to avoid accumulating personal health data on disk
+- [x] **SEC-14**: Cron job runs as a dedicated OS user with minimal permissions, not the user's main login
+- [x] **SEC-15**: Log files auto-deleted after 30 days to avoid accumulating personal health data on disk
 
 ## v2 Requirements
 
@@ -92,7 +97,7 @@
 
 | Feature | Reason |
 |---------|--------|
-| Calorie/macro tracking in v1 | Chronometer handles this; integrate in v2 |
+| Calorie/macro *tracking* (food logging) in v1 | Chronometer handles this; integrate in v2. Note: Daily Targets card now provides macro *recommendations* (AI-02) but doesn't track intake |
 | Social/community features | Single-user personal tool |
 | Workout video/animation library | Strong/Hevy handle in-gym UX |
 | Real-time workout tracking | Strong/Hevy handle this; we consume their data |
@@ -127,6 +132,11 @@
 | AI-01 | Phase 7 | Complete |
 | AI-02 | Phase 7 | Complete |
 | AI-03 | Phase 7 | Complete |
+| AI-04 | Post-phase | Complete |
+| AI-05 | Post-phase | Complete |
+| AI-06 | Post-phase | Complete |
+| AI-07 | Post-phase | Complete |
+| AI-08 | Post-phase | Complete |
 | OPS-01 | Phase 8 | Complete |
 | OPS-02 | Phase 9 | Complete |
 | OPS-03 | Phase 3 | Complete |
@@ -136,27 +146,27 @@
 | CFG-01 | Phase 1 | Pending |
 | CFG-02 | Phase 1 | Pending |
 | CFG-03 | Phase 1 | Pending |
-| SEC-01 | Phase 1 | Pending |
-| SEC-02 | Phase 1 | Pending |
-| SEC-03 | Phase 1 | Pending |
+| SEC-01 | Phase 11 | Complete |
+| SEC-02 | Phase 11 | Complete |
+| SEC-03 | Phase 11 | Complete |
 | SEC-04 | Phase 10 | Complete |
 | SEC-05 | Phase 10 | Complete |
-| SEC-06 | Phase 1 | Pending |
+| SEC-06 | Phase 11 | Complete |
 | SEC-07 | Phase 10 | Complete |
 | SEC-08 | Phase 10 | Complete |
-| SEC-09 | Phase 1 | Pending |
-| SEC-10 | Phase 1 | Pending |
-| SEC-11 | Phase 1 | Pending |
-| SEC-12 | Phase 1 | Pending |
+| SEC-09 | Phase 12 | Complete |
+| SEC-10 | Phase 12 | Complete |
+| SEC-11 | Phase 12 | Complete |
+| SEC-12 | Phase 12 | Complete |
 | SEC-13 | Phase 10 | Complete |
-| SEC-14 | Phase 8 | Pending |
-| SEC-15 | Phase 8 | Pending |
+| SEC-14 | Phase 12 | Complete |
+| SEC-15 | Phase 12 | Complete |
 
 **Coverage:**
-- v1 requirements: 44 total
-- Mapped to phases: 44
+- v1 requirements: 49 total
+- Mapped to phases: 49
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-05 — switched from Google Health Connect to Fitbit Web API, added sleep depth + full heart data suite*
+*Last updated: 2026-03-09 — added AI-04 through AI-08 (email prompt refinements from coaching critique: daily targets, session duration, trend fallbacks, positive framing, data-specific coaching, protein enforcement)*
