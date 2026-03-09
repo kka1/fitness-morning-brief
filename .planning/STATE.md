@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-03-04)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** Phase 8 (Email Delivery & Operations) -- COMPLETE. All 3 plans delivered. Ready for Phase 9.
+**Current focus:** Phase 9 (Graceful Degradation & End-to-End) -- Plan 01 complete. Plan 02 remaining.
 
 ## Current Position
 
-Phase: 8 of 9 (Email Delivery & Operations)
-Plan: 3 of 3 in current phase (08-01, 08-02, 08-03 complete)
-Status: Phase complete
-Last activity: 2026-03-09 -- Completed 08-03-PLAN.md (launchd Scheduling)
+Phase: 9 of 9 (Graceful Degradation & End-to-End)
+Plan: 1 of 2 in current phase (09-01 complete)
+Status: In progress
+Last activity: 2026-03-09 -- Completed 09-01-PLAN.md (Graceful Degradation & Retry)
 
-Progress: [██████████] 100% (of planned phases 1-8; phase 9 not yet planned)
+Progress: [████████████████████░░] 95% (20/21 plans complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 19
+- Total plans completed: 20
 - Average duration: -
 - Total execution time: -
 
@@ -35,9 +35,10 @@ Progress: [██████████] 100% (of planned phases 1-8; phase 9 
 | 6 | 3/3 | ~10min | ~3.3min |
 | 7 | 2/2 | ~5min | ~2.5min |
 | 8 | 3/3 | ~10min | ~3.3min |
+| 9 | 1/2 | ~4.5min | ~4.5min |
 
 **Recent Trend:**
-- Last 5 plans: 07-02 ✓, 08-01 ✓, 08-02 ✓, 08-03 ✓
+- Last 5 plans: 08-01 ✓, 08-02 ✓, 08-03 ✓, 09-01 ✓
 - Trend: -
 
 *Updated after each plan completion*
@@ -105,6 +106,10 @@ Recent decisions affecting current work:
 - [08-03]: launchd plist uses StartCalendarInterval with UTC hour/minute converted from config.yaml local time
 - [08-03]: Auto-wake tip added to setup output per user request (Mac must be powered on for launchd)
 - [08-03]: Cloud deployment deferred to next milestone as user-requested todo
+- [09-01]: Fitbit uses direct call (not retry_fetch) since fetch_all_biometrics catches errors internally; fallback to SQLite last-known values
+- [09-01]: Retry delays (2s, 5s, 10s) for Workouts and Withings sources
+- [09-01]: All-sources-failed sends error-only email, not a brief
+- [09-01]: DATA AVAILABILITY section prepended to Claude prompt only when at least one source is non-OK
 
 ### Pending Todos
 
@@ -118,5 +123,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 08-03-PLAN.md -- Phase 8 complete. All email delivery & operations plans delivered (SMTP, logging, launchd). Ready for Phase 9.
+Stopped at: Completed 09-01-PLAN.md -- Graceful degradation with per-source retry, stale-data fallback, inline email notices, and all-sources-failed error email. Plan 09-02 remaining.
 Resume file: None
