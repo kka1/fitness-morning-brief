@@ -1,0 +1,19 @@
+repos:
+  # Standard pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+
+  # Custom secret pattern detection
+  - repo: local
+    hooks:
+      - id: detect-api-keys
+        name: Detect API keys and secrets
+        entry: "(?i)(sk-ant-[a-zA-Z0-9_-]+|sk-[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{36}|\"access_token\"\\s*:\\s*\"[^\"]{20,}\"|\"refresh_token\"\\s*:\\s*\"[^\"]{20,}\"|\"client_secret\"\\s*:\\s*\"[^\"]{10,}\"|GMAIL_APP_PASSWORD\\s*=\\s*[\"'][^\"']{8,})"
+        language: pygrep
+        types: [text]
+        exclude: '(\.pre-commit-config\.yaml|RESEARCH\.md|PLAN\.md|\.env\.example)$'
