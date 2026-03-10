@@ -143,9 +143,9 @@
 | OPS-04 | Phase 8 | Complete |
 | OPS-05 | Phase 8 | Complete |
 | OPS-06 | Phase 8 | Complete |
-| CFG-01 | Phase 1 | Pending |
-| CFG-02 | Phase 1 | Pending |
-| CFG-03 | Phase 1 | Pending |
+| CFG-01 | Phase 1 | Complete |
+| CFG-02 | Phase 1 | Complete |
+| CFG-03 | Phase 1 | Complete |
 | SEC-01 | Phase 11 | Complete |
 | SEC-02 | Phase 11 | Complete |
 | SEC-03 | Phase 11 | Complete |

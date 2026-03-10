@@ -18,18 +18,18 @@ import token_manager
 # Token helpers
 # ---------------------------------------------------------------------------
 
-def _load_google_tokens(token_path: str = "") -> dict | None:
+def _load_google_tokens() -> dict | None:
     """Load Google tokens from system keychain."""
     return token_manager.load_tokens("google")
 
 
-def _save_google_tokens(token_path: str = "", tokens: dict = None) -> None:
+def _save_google_tokens(tokens: dict = None) -> None:
     """Save Google tokens to system keychain."""
     if tokens:
         token_manager.store_tokens("google", tokens)
 
 
-def _refresh_if_needed(tokens: dict, token_path: str) -> str | None:
+def _refresh_if_needed(tokens: dict) -> str | None:
     """Return a valid access token, refreshing if expired.
 
     Returns None if refresh fails (missing refresh_token or API error).
@@ -62,7 +62,7 @@ def _refresh_if_needed(tokens: dict, token_path: str) -> str | None:
     tokens["access_token"] = new["access_token"]
     tokens["expires_at"] = time.time() + new.get("expires_in", 3600)
     # Google doesn't always return a new refresh_token — keep old one
-    _save_google_tokens(token_path, tokens)
+    _save_google_tokens(tokens)
     return tokens["access_token"]
 
 
@@ -86,13 +86,12 @@ def download_latest_csv(folder_id: str, dest_path: str) -> bool:
     from pathlib import Path
     import config
 
-    token_path = str(config.FITBIT_TOKEN_FILE)
-    tokens = _load_google_tokens(token_path)
+    tokens = _load_google_tokens()
     if not tokens:
         print("No Google tokens found. Run google_setup.py first.")
         return False
 
-    access_token = _refresh_if_needed(tokens, token_path)
+    access_token = _refresh_if_needed(tokens)
     if not access_token:
         return False
 

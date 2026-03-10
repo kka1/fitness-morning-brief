@@ -160,4 +160,3 @@ _logging = _program.get("logging", {})
 LOG_RETENTION_DAYS: int = _logging.get("retention_days", 30)
 LOG_DIR: str = str(_PROJECT_ROOT / _logging.get("log_dir", "logs"))
 
-FITBIT_TOKEN_FILE: Path = _PROJECT_ROOT / "token_store.json"

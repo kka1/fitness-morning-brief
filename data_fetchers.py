@@ -582,7 +582,7 @@ def fetch_hrv(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
                 "deep_rmssd": value.get("deepRmssd"),
             }
     except Exception as e:
-        print(f"HRV fetch error: {e}")
+        logger.warning("HRV fetch error: %s", e)
     return {"daily_rmssd": None, "deep_rmssd": None}
 
 
@@ -622,7 +622,7 @@ def fetch_resting_hr(client: fitbit.Fitbit, target_date: date | None = None) -> 
                     zones[key] = zone.get("minutes")
             return {"resting_hr": rhr, "hr_zones": zones}
     except Exception as e:
-        print(f"Resting HR fetch error: {e}")
+        logger.warning("Resting HR fetch error: %s", e)
     return default
 
 
@@ -685,7 +685,7 @@ def fetch_sleep(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
 
             result["sleep_quality_score"] = _compute_sleep_quality(result)
     except Exception as e:
-        print(f"Sleep fetch error: {e}")
+        logger.warning("Sleep fetch error: %s", e)
     return result
 
 
@@ -758,7 +758,7 @@ def fetch_steps(client: fitbit.Fitbit, target_date: date | None = None) -> int |
         resp = client.make_request(url)
         return resp.get("summary", {}).get("steps")
     except Exception as e:
-        print(f"Steps fetch error: {e}")
+        logger.warning("Steps fetch error: %s", e)
     return None
 
 
@@ -778,7 +778,7 @@ def fetch_spo2(client: fitbit.Fitbit, target_date: date | None = None) -> dict:
                 "max": value.get("max"),
             }
     except Exception as e:
-        print(f"SpO2 fetch error: {e}")
+        logger.warning("SpO2 fetch error: %s", e)
     return default
 
 
@@ -793,7 +793,7 @@ def fetch_breathing_rate(client: fitbit.Fitbit, target_date: date | None = None)
         if br_data and "value" in br_data[0]:
             return br_data[0]["value"].get("breathingRate")
     except Exception as e:
-        print(f"Breathing rate fetch error: {e}")
+        logger.warning("Breathing rate fetch error: %s", e)
     return None
 
 
@@ -808,7 +808,7 @@ def fetch_skin_temp(client: fitbit.Fitbit, target_date: date | None = None) -> f
         if temp_data and "value" in temp_data[0]:
             return temp_data[0]["value"].get("nightlyRelative")
     except Exception as e:
-        print(f"Skin temp fetch error: {e}")
+        logger.warning("Skin temp fetch error: %s", e)
     return None
 
 
@@ -833,7 +833,7 @@ def fetch_azm(client: fitbit.Fitbit, target_date: date | None = None) -> int | N
             total_sum = fat_burn + cardio + peak
             return int(total_sum) if total_sum > 0 else None
     except Exception as e:
-        print(f"AZM fetch error: {e}")
+        logger.warning("AZM fetch error: %s", e)
     return None
 
 
@@ -858,7 +858,7 @@ def fetch_vo2_max(client: fitbit.Fitbit, target_date: date | None = None) -> dic
                 val = float(vo2_max)
                 return {"low": val, "high": val}
     except Exception as e:
-        print(f"VO2 Max fetch error: {e}")
+        logger.warning("VO2 Max fetch error: %s", e)
     return default
 
 
@@ -882,7 +882,7 @@ def fetch_ecg(client: fitbit.Fitbit, target_date: date | None = None) -> list | 
             for r in readings
         ]
     except Exception as e:
-        print(f"ECG fetch error: {e}")
+        logger.warning("ECG fetch error: %s", e)
     return None
 
 
@@ -902,7 +902,7 @@ def fetch_all_biometrics(target_date: date | None = None) -> BiometricData:
     try:
         client = get_fitbit_client()
     except Exception as e:
-        print(f"Fitbit client error: {e}")
+        logger.warning("Fitbit client error: %s", e)
         return BiometricData(date=target)
 
     hrv = fetch_hrv(client, target)

@@ -640,8 +640,6 @@ def main() -> None:
         print("\n[DRY RUN] Config loaded successfully. Exiting.")
         return
 
-    print("\n[LIVE] Pipeline not yet implemented. Use --dry-run for now.")
-
 
 if __name__ == "__main__":
     main()
