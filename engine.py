@@ -485,14 +485,16 @@ def _match_session_key(workout_title: str, sessions: dict) -> str | None:
     """
     keys = sorted(sessions.keys(), key=str)
 
-    # Exact match
+    title_lower = workout_title.lower()
+
+    # Exact match (case-insensitive)
     for key in keys:
-        if sessions[key]["name"] == workout_title:
+        if sessions[key]["name"].lower() == title_lower:
             return str(key)
 
     # Substring match (handles "Full Body 1 (updated)" matching "Full Body 1")
     for key in keys:
-        if sessions[key]["name"] in workout_title:
+        if sessions[key]["name"].lower() in title_lower:
             return str(key)
 
     return None
@@ -663,8 +665,8 @@ def compute_overload_targets(
     Per-exercise logic:
     1. Get last performance (best working set by weight*reps product)
     2. Get progression increment from config (progression_lbs or 0 for string progression)
-    3. Detect stalls (3 consecutive sessions at same or lower weight)
-    4. Compute target: normal progression, repeat on failure, or auto-deload on stall
+    3. Detect stalls (3 consecutive sessions with no weight OR rep progress)
+    4. Compute target: increase weight (top of rep range hit), repeat (building reps), or auto-deload on stall
     5. Apply deload_pct for red readiness days
 
     Returns tuple of ExerciseTarget frozen dataclasses.
@@ -706,29 +708,50 @@ def compute_overload_targets(
 
         last_weight_lbs = round(last_weight_kg * 2.20462, 1) if last_weight_kg is not None else None
 
+        # --- Parse rep range for progression decisions ---
+        max_reps = None
+        if "-" in rep_range:
+            try:
+                max_reps = int(rep_range.split("-")[-1])
+            except ValueError:
+                pass
+        hit_top_of_range = (
+            last_reps is not None
+            and max_reps is not None
+            and last_reps >= max_reps
+        )
+
         # --- Stall detection ---
+        # A stall means no progress in EITHER weight or reps over 3 sessions.
+        # If the user is building reps at the same weight, that's progression, not a stall.
         history = exercise_history.get(name, [])
         stall_count = 0
         stalled = False
 
         if len(history) >= 3 and last_weight_kg is not None:
-            # Check if last 3 attempts all have same or lower best_weight_kg
-            # History is most-recent-first
             recent_3 = history[:3]
+            # Check if weight AND reps are both flat/declining across all 3
             ref_weight = recent_3[-1].get("best_weight_kg", 0) if isinstance(recent_3[-1], dict) else 0
-            all_same_or_lower = all(
+            ref_reps = recent_3[-1].get("best_reps", 0) if isinstance(recent_3[-1], dict) else 0
+            weight_flat = all(
                 (h.get("best_weight_kg", 0) if isinstance(h, dict) else 0) <= ref_weight
                 for h in recent_3
             )
-            if all_same_or_lower and ref_weight > 0:
+            reps_flat = all(
+                (h.get("best_reps", 0) if isinstance(h, dict) else 0) <= ref_reps
+                for h in recent_3
+            )
+            if weight_flat and reps_flat and ref_weight > 0:
                 stalled = True
                 stall_count = 3
         elif len(history) >= 2 and last_weight_kg is not None:
-            # Count consecutive sessions without progress toward stall
+            # Count consecutive sessions without progress (weight or reps) toward stall
             ref_weight = history[-1].get("best_weight_kg", 0) if isinstance(history[-1], dict) else 0
+            ref_reps = history[-1].get("best_reps", 0) if isinstance(history[-1], dict) else 0
             for h in history:
                 hw = h.get("best_weight_kg", 0) if isinstance(h, dict) else 0
-                if hw <= ref_weight and ref_weight > 0:
+                hr = h.get("best_reps", 0) if isinstance(h, dict) else 0
+                if hw <= ref_weight and hr <= ref_reps and ref_weight > 0:
                     stall_count += 1
                 else:
                     break
@@ -748,28 +771,37 @@ def compute_overload_targets(
             else:
                 reasoning = f"{name}: First session -- establish baseline"
         elif stalled:
-            # Auto-deload: 10% weight drop
+            # Auto-deload: 10% weight drop (only triggers when both weight AND reps are flat 3 sessions)
             auto_deloaded = True
             target_weight_kg = round(last_weight_kg * 0.90, 1)
             target_lbs = round(target_weight_kg * 2.20462, 1)
             reasoning = (
-                f"{name}: Stalled 3 sessions -- deload to "
+                f"{name}: Stalled 3 sessions (no weight or rep progress) -- deload to "
                 f"{target_lbs}lb and rebuild"
             )
         elif stall_count > 0:
-            # Failed last time: repeat same target
+            # Partial stall: repeat same target
             target_weight_kg = last_weight_kg
             reasoning = (
-                f"{name}: Repeat target -- failed to hit last session "
+                f"{name}: Repeat {last_weight_lbs}lb -- last was {last_reps} reps, "
+                f"need {max_reps if max_reps else 'top of range'} to increase weight "
                 f"({stall_count}/3 toward deload)"
             )
-        else:
-            # Normal progression
+        elif hit_top_of_range:
+            # Hit top of rep range → INCREASE weight, reset to min reps
             target_weight_kg = round(last_weight_kg + increment_kg, 1)
             target_lbs = round(target_weight_kg * 2.20462, 1)
             reasoning = (
-                f"{name}: last {last_weight_lbs}lb x {last_reps} "
-                f"-> target {target_lbs}lb x {min_reps}-{rep_range.split('-')[-1] if '-' in rep_range else min_reps}"
+                f"{name}: INCREASE -- hit {last_weight_lbs}lb x {last_reps} "
+                f"(top of {rep_range} range) -> move to {target_lbs}lb x {min_reps}"
+            )
+        else:
+            # Within rep range or below top → REPEAT same weight, build reps
+            target_weight_kg = last_weight_kg
+            target_rep = min(last_reps + 1, max_reps) if last_reps and max_reps else last_reps
+            reasoning = (
+                f"{name}: Repeat {last_weight_lbs}lb -- last was {last_reps} reps, "
+                f"aim for {target_rep} reps (increase weight at {max_reps} reps)"
             )
 
         # Apply deload percentage
@@ -1777,7 +1809,7 @@ if __name__ == "__main__":
     assert "baseline" in no_data_targets[0].reasoning.lower() or "first" in no_data_targets[0].reasoning.lower()
     print(f"  No data: {no_data_targets[0].reasoning}")
 
-    # Test stall detection (3 consecutive sessions at same weight)
+    # Test stall detection (3 consecutive sessions at same weight AND same reps)
     stall_history = {
         weight_exercises[0]["name"]: [
             {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
