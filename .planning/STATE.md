@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 14 complete -- ready for Phase 15 (Cardio + Sauna)
+**Current focus:** v2 Phase 15 in progress -- Cardio + Sauna data infrastructure complete
 
 ## Current Position
 
-Phase: 14 of 16 (Nutrition Coaching)
-Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-03-13 -- Completed 14-03-PLAN.md (prompt integration and email nutrition card)
+Phase: 15 of 16 (Zone 2 Cardio & Sauna)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-03-13 -- Completed 15-01-PLAN.md (cardio data infrastructure)
 
-Progress: [████████████████████████████░░] 93% (v1 complete, v2 phase 14: 3/3 plans)
+Progress: [█████████████████████████████░] 95% (v1 complete, v2 phase 15: 1/3 plans)
 
 ## v1 Performance (archived)
 
@@ -39,6 +39,9 @@ Key decisions relevant to v2:
 - Compensation rate lowered from 0.5 to 0.3 for gentler macro adjustments
 - Carbs floor raised to 50g to prevent dangerously low targets
 - Nutrition card layout: today's targets first (prominent), yesterday's recap below (context)
+- Case-insensitive substring matching for Fitbit cardio activity name detection (15-01)
+- Singleton row pattern (id=1 CHECK) for cardio_state ramp tracking (15-01)
+- Readiness distribution recomputed from stored HRV (no schema migration needed) (15-01)
 
 ### Pending Todos
 
@@ -52,5 +55,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Completed 14-03-PLAN.md (prompt integration and email nutrition card) -- Phase 14 complete
+Stopped at: Completed 15-01-PLAN.md (cardio data infrastructure)
 Resume file: None
