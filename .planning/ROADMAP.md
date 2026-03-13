@@ -191,7 +191,12 @@ Plans:
   3. When yesterday's intake was significantly over or under targets, Claude's coaching acknowledges it and adjusts today's recommendation accordingly
   4. Protein target never drops below 100g regardless of training day or Claude's recommendation
   5. When no nutrition data is available (user didn't log in Cronometer), brief still sends with a "no nutrition data" note instead of crashing
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 14-01-PLAN.md — Fitbit nutrition scope, NutritionData dataclass, fetch_nutrition(), config, SQLite storage
+- [ ] 14-02-PLAN.md — MacroTargets engine: carb cycling, compensation, protein/fat floors, weekly averages
+- [ ] 14-03-PLAN.md — Prompt integration, email nutrition card with progress bars, pipeline wiring
 
 ### Phase 15: Zone 2 Cardio & Sauna
 **Goal**: User receives recovery-gated zone 2 cardio recommendations on non-lifting days with a concrete heart rate target, duration scaled to readiness, multiple modality options, and optional sauna suggestion
@@ -238,6 +243,6 @@ Plans:
 | 11. Credential & Token Security | v1 | 3/3 | Complete | 2026-03-09 |
 | 12. Operations Security & Docs | v1 | 1/1 | Complete | 2026-03-09 |
 | 13. Tech Debt Cleanup | v1 | 2/2 | Complete | 2026-03-09 |
-| 14. Nutrition Coaching | v2 | 0/TBD | Not started | - |
+| 14. Nutrition Coaching | v2 | 0/3 | Not started | - |
 | 15. Zone 2 Cardio & Sauna | v2 | 0/TBD | Not started | - |
 | 16. Conversational Email Replies | v2 | 0/TBD | Not started | - |
