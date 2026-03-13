@@ -120,11 +120,29 @@ CREATE TABLE IF NOT EXISTS nutrition_daily (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS cardio_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    ramp_week INTEGER NOT NULL DEFAULT 1,
+    ramp_week_start_date TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cardio_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    activity_name TEXT NOT NULL,
+    duration_minutes INTEGER,
+    average_hr INTEGER,
+    logged_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(date, activity_name, duration_minutes)
+);
+
 CREATE INDEX IF NOT EXISTS idx_workouts_start_time ON workouts(start_time DESC);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_exercise ON exercise_sets(exercise_name);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_workout ON exercise_sets(workout_id);
 CREATE INDEX IF NOT EXISTS idx_biometrics_date ON biometrics(date DESC);
 CREATE INDEX IF NOT EXISTS idx_nutrition_daily_date ON nutrition_daily(date DESC);
+CREATE INDEX IF NOT EXISTS idx_cardio_sessions_date ON cardio_sessions(date DESC);
 """
 
 
@@ -320,6 +338,153 @@ class WorkoutStore:
             }
             for row in rows
         ]
+
+    # -------------------------------------------------------------------
+    # Cardio tracking (Phase 15)
+    # -------------------------------------------------------------------
+
+    def store_cardio_session(
+        self,
+        date_str: str,
+        activity_name: str,
+        duration_minutes: int | None,
+        average_hr: int | None,
+    ) -> None:
+        """Store a completed cardio session (INSERT OR IGNORE -- idempotent)."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT OR IGNORE INTO cardio_sessions
+                   (date, activity_name, duration_minutes, average_hr)
+                   VALUES (?, ?, ?, ?)""",
+                (date_str, activity_name, duration_minutes, average_hr),
+            )
+
+    def get_cardio_sessions_this_week(
+        self, reference_date: "date | None" = None
+    ) -> tuple[int, list[dict]]:
+        """Get completed cardio sessions for the Monday-Sunday week containing reference_date.
+
+        Args:
+            reference_date: Date within the target week (default: today).
+
+        Returns:
+            Tuple of (count, list of session dicts).
+            Each dict has keys: date, activity_name, duration_minutes, average_hr.
+        """
+        from datetime import date as date_type, timedelta
+
+        target = reference_date or date_type.today()
+        # Monday = 0 in weekday()
+        monday = target - timedelta(days=target.weekday())
+        sunday = monday + timedelta(days=6)
+
+        self.conn.row_factory = sqlite3.Row
+        rows = self.conn.execute(
+            """SELECT date, activity_name, duration_minutes, average_hr
+               FROM cardio_sessions
+               WHERE date >= ? AND date <= ?
+               ORDER BY date ASC""",
+            (monday.isoformat(), sunday.isoformat()),
+        ).fetchall()
+        self.conn.row_factory = None
+
+        sessions = [
+            {
+                "date": row["date"],
+                "activity_name": row["activity_name"],
+                "duration_minutes": row["duration_minutes"],
+                "average_hr": row["average_hr"],
+            }
+            for row in rows
+        ]
+        return len(sessions), sessions
+
+    def get_ramp_state(self) -> dict | None:
+        """Get the current cardio ramp-up state.
+
+        Returns dict with ramp_week (int) and ramp_week_start_date (str),
+        or None if no state has been initialized yet.
+        """
+        self.conn.row_factory = sqlite3.Row
+        row = self.conn.execute(
+            "SELECT ramp_week, ramp_week_start_date, updated_at FROM cardio_state WHERE id = 1"
+        ).fetchone()
+        self.conn.row_factory = None
+
+        if not row:
+            return None
+
+        return {
+            "ramp_week": row["ramp_week"],
+            "ramp_week_start_date": row["ramp_week_start_date"],
+            "updated_at": row["updated_at"],
+        }
+
+    def update_ramp_state(self, ramp_week: int, week_start_date: str) -> None:
+        """Upsert the cardio ramp-up state (singleton row, id=1)."""
+        now_str = datetime.now(timezone.utc).isoformat()
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO cardio_state (id, ramp_week, ramp_week_start_date, updated_at)
+                   VALUES (1, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                       ramp_week = excluded.ramp_week,
+                       ramp_week_start_date = excluded.ramp_week_start_date,
+                       updated_at = excluded.updated_at""",
+                (ramp_week, week_start_date, now_str),
+            )
+
+    def get_readiness_distribution(self, days: int = 7) -> dict:
+        """Get readiness color distribution from recent biometrics.
+
+        Computes green/yellow/red counts based on HRV vs rolling baseline,
+        using the same thresholds as compute_readiness (green > 1.05, red < 0.85).
+
+        Args:
+            days: Number of recent days to analyze.
+
+        Returns:
+            Dict with green_count, yellow_count, red_count, total keys.
+        """
+        rows = self.conn.execute(
+            """SELECT hrv_rmssd FROM biometrics
+               WHERE hrv_rmssd IS NOT NULL
+               ORDER BY date DESC
+               LIMIT ?""",
+            (days + 14,),  # extra days for baseline computation
+        ).fetchall()
+
+        result = {"green_count": 0, "yellow_count": 0, "red_count": 0, "total": 0}
+
+        if len(rows) < 2:
+            return result
+
+        # All HRV values, most-recent-first
+        all_hrv = [r[0] for r in rows]
+
+        # For each of the recent N days, compare against a rolling average
+        # of the REMAINING older values
+        recent_count = min(days, len(all_hrv))
+        for i in range(recent_count):
+            # Baseline: average of values older than this one
+            older = all_hrv[i + 1:]
+            if not older:
+                continue
+            baseline = sum(older) / len(older)
+            if baseline == 0:
+                continue
+
+            ratio = all_hrv[i] / baseline
+            result["total"] += 1
+
+            if ratio > 1.05:
+                result["green_count"] += 1
+            elif ratio < 0.85:
+                result["red_count"] += 1
+            else:
+                result["yellow_count"] += 1
+
+        return result
 
     # -------------------------------------------------------------------
     # Read methods
