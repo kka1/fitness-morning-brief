@@ -160,6 +160,27 @@ def _save_tokens(token_dict: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Nutrition data contract
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class NutritionData:
+    """Yesterday's macro intake from Fitbit food API (Cronometer sync)."""
+
+    date: date
+    calories: int | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    is_missing: bool = True  # True if no data or partial logging
+
+    @property
+    def has_data(self) -> bool:
+        """True if nutrition data exists and is not flagged as missing."""
+        return self.calories is not None and not self.is_missing
+
+
+# ---------------------------------------------------------------------------
 # Withings token management
 # ---------------------------------------------------------------------------
 
@@ -884,6 +905,71 @@ def fetch_ecg(client: fitbit.Fitbit, target_date: date | None = None) -> list | 
     except Exception as e:
         logger.warning("ECG fetch error: %s", e)
     return None
+
+
+# ---------------------------------------------------------------------------
+# Nutrition fetch (Fitbit food log API)
+# ---------------------------------------------------------------------------
+
+def fetch_nutrition(
+    client: fitbit.Fitbit, target_date: date | None = None
+) -> NutritionData:
+    """Fetch daily nutrition summary from Fitbit food log API.
+
+    Pulls yesterday's macros by default (pipeline runs at 7 AM, so yesterday
+    is the most recent complete day).
+
+    Returns NutritionData with is_missing=True on any error or if calories
+    fall below the partial_logging_threshold (treat incomplete logging as
+    missing data).
+    """
+    target = target_date or (date.today() - timedelta(days=1))
+    date_str = target.strftime("%Y-%m-%d")
+    try:
+        url = f"https://api.fitbit.com/1/user/-/foods/log/date/{date_str}.json"
+        resp = client.make_request(url)
+
+        # SEC-05: Validate response shape
+        if not isinstance(resp, dict):
+            logger.warning(
+                "Fitbit nutrition: unexpected response shape: expected dict, got %s",
+                type(resp),
+            )
+            return NutritionData(date=target)
+
+        summary = resp.get("summary")
+        if not isinstance(summary, dict):
+            logger.warning(
+                "Fitbit nutrition: unexpected response shape: 'summary' is %s, expected dict",
+                type(summary),
+            )
+            return NutritionData(date=target)
+
+        calories = summary.get("calories")
+        if calories is None or calories == 0:
+            return NutritionData(date=target, is_missing=True)
+
+        # Partial logging detection: suspiciously low calories
+        threshold = config.NUTRITION_CONFIG["partial_logging_threshold"]
+        if calories < threshold:
+            logger.info(
+                "Nutrition: %s calories below partial threshold (%d < %d), treating as missing",
+                date_str, calories, threshold,
+            )
+            return NutritionData(date=target, is_missing=True)
+
+        return NutritionData(
+            date=target,
+            calories=int(calories),
+            protein_g=summary.get("protein"),
+            carbs_g=summary.get("carbs"),
+            fat_g=summary.get("fat"),
+            is_missing=False,
+        )
+
+    except Exception as e:
+        logger.warning("Nutrition fetch error: %s", e)
+        return NutritionData(date=target)
 
 
 # ---------------------------------------------------------------------------

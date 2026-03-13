@@ -111,10 +111,20 @@ CREATE TABLE IF NOT EXISTS biometrics (
     recorded_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS nutrition_daily (
+    date TEXT PRIMARY KEY,
+    calories INTEGER,
+    protein_g REAL,
+    carbs_g REAL,
+    fat_g REAL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_workouts_start_time ON workouts(start_time DESC);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_exercise ON exercise_sets(exercise_name);
 CREATE INDEX IF NOT EXISTS idx_exercise_sets_workout ON exercise_sets(workout_id);
 CREATE INDEX IF NOT EXISTS idx_biometrics_date ON biometrics(date DESC);
+CREATE INDEX IF NOT EXISTS idx_nutrition_daily_date ON nutrition_daily(date DESC);
 """
 
 
@@ -253,6 +263,63 @@ class WorkoutStore:
         ).fetchall()
         # Reverse to oldest-first
         return [row[0] for row in reversed(rows)]
+
+    # -------------------------------------------------------------------
+    # Nutrition storage (Phase 14)
+    # -------------------------------------------------------------------
+
+    def store_nutrition(
+        self,
+        date_str: str,
+        calories: int | None,
+        protein_g: float | None,
+        carbs_g: float | None,
+        fat_g: float | None,
+    ) -> None:
+        """Store a day's nutrition intake (INSERT OR REPLACE by date)."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT OR REPLACE INTO nutrition_daily
+                   (date, calories, protein_g, carbs_g, fat_g)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (date_str, calories, protein_g, carbs_g, fat_g),
+            )
+
+    def get_nutrition_history(
+        self, days: int = 7, target_date: "date | None" = None
+    ) -> list[dict]:
+        """Get nutrition history for the last N days, sorted by date ascending.
+
+        Only returns rows where calories is not null.
+        Each dict has keys: date, calories, protein_g, carbs_g, fat_g.
+        """
+        from datetime import date as date_type, timedelta
+
+        target = target_date or date_type.today()
+        start_date = target - timedelta(days=days - 1)
+
+        self.conn.row_factory = sqlite3.Row
+        rows = self.conn.execute(
+            """SELECT date, calories, protein_g, carbs_g, fat_g
+               FROM nutrition_daily
+               WHERE calories IS NOT NULL
+                 AND date >= ?
+                 AND date <= ?
+               ORDER BY date ASC""",
+            (start_date.isoformat(), target.isoformat()),
+        ).fetchall()
+        self.conn.row_factory = None
+
+        return [
+            {
+                "date": row["date"],
+                "calories": row["calories"],
+                "protein_g": row["protein_g"],
+                "carbs_g": row["carbs_g"],
+                "fat_g": row["fat_g"],
+            }
+            for row in rows
+        ]
 
     # -------------------------------------------------------------------
     # Read methods

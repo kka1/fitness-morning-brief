@@ -144,6 +144,20 @@ MAX_WEEKLY_WEIGHT_LOSS_PCT: float = _program.get("max_weekly_weight_loss_pct", 1
 STRONG_CSV_PATH: str = str(_PROJECT_ROOT / _program.get("strong_csv_path", "strong_export.csv"))
 PRS: dict = _program.get("prs", {})
 
+# Nutrition coaching (Phase 14)
+_nutrition = _program.get("nutrition", {})
+NUTRITION_CONFIG: dict = {
+    "protein_g_per_lb": _nutrition.get("protein_g_per_lb", 1.0),
+    "training_day_cal_per_lb": _nutrition.get("training_day_cal_per_lb", 15),
+    "rest_day_cal_per_lb": _nutrition.get("rest_day_cal_per_lb", 12.5),
+    "protein_floor_g": _nutrition.get("protein_floor_g", 100),
+    "fat_floor_g": _nutrition.get("fat_floor_g", 50),
+    "compensation_rate": _nutrition.get("compensation_rate", 0.5),
+    "partial_logging_threshold": _nutrition.get("partial_logging_threshold", 800),
+    "training_day_carb_pct": _nutrition.get("training_day_carb_pct", 0.45),
+    "rest_day_carb_pct": _nutrition.get("rest_day_carb_pct", 0.30),
+}
+
 # Claude API configuration (optional in config.yaml — sensible defaults)
 _claude = _program.get("claude", {})
 CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")

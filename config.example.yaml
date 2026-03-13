@@ -118,6 +118,18 @@ email:
   send_time: "08:30"       # Local time for daily brief
   timezone: "US/Central"   # Your timezone (for launchd UTC conversion)
 
+# Nutrition coaching (Phase 14)
+nutrition:
+  protein_g_per_lb: 1.0          # grams protein per pound body weight
+  training_day_cal_per_lb: 15    # calories per pound on training days
+  rest_day_cal_per_lb: 12.5      # calories per pound on rest days
+  protein_floor_g: 100           # minimum daily protein (grams)
+  fat_floor_g: 50                # minimum daily fat (grams)
+  compensation_rate: 0.5         # fraction of yesterday's over/under to compensate
+  partial_logging_threshold: 800 # calories below this = treat as missing
+  training_day_carb_pct: 0.45    # % of remaining cals from carbs on training day
+  rest_day_carb_pct: 0.30        # % of remaining cals from carbs on rest day
+
 # Logging
 logging:
   retention_days: 30       # Days to keep log files

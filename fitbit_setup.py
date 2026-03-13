@@ -14,7 +14,7 @@ import token_manager
 AUTHORIZE_URL = "https://www.fitbit.com/oauth2/authorize"
 TOKEN_URL = "https://api.fitbit.com/oauth2/token"
 REDIRECT_URI = "http://127.0.0.1:8080/"
-SCOPES = "heartrate sleep activity oxygen_saturation respiratory_rate temperature cardio_fitness electrocardiogram"
+SCOPES = "heartrate sleep activity oxygen_saturation respiratory_rate temperature cardio_fitness electrocardiogram nutrition"
 
 # Will be set by the callback handler
 _auth_code = None
