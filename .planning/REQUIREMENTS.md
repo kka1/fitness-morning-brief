@@ -3,84 +3,99 @@
 **Defined:** 2026-03-04
 **Core Value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
 
-## v1 Requirements
+## v1 Requirements (Complete)
 
 ### Data Sources
 
-- [ ] **DATA-01**: Pipeline pulls health data from the Fitbit Web API (Pixel Watch → Fitbit cloud), replacing the originally planned Google Health Connect approach (which has no REST API)
-- [ ] **DATA-01a**: Sleep: stages (light/deep/REM/wake minutes + 30-day averages), wake count, time asleep vs time in bed, sleep efficiency
-- [ ] **DATA-01b**: Sleep biometrics: overnight breathing rate (per sleep stage), SpO2 (avg/min/max), nightly skin temperature deviation from baseline
-- [ ] **DATA-01c**: Heart: HRV with both `dailyRmssd` and `deepRmssd`, resting heart rate, heart rate zones (Fat Burn/Cardio/Peak with time-in-zone and calories)
-- [ ] **DATA-01d**: Fitness: Active Zone Minutes (total + per-zone breakdown), VO2 Max estimate (cardio fitness score)
-- [ ] **DATA-01e**: ECG rhythm classification (Normal/AFib/Inconclusive) when user-triggered readings are available; omit gracefully when absent
-- [ ] **DATA-02**: Pipeline pulls weight, body fat %, and muscle mass from Withings API with unit conversion (`value * 10^unit`)
-- [ ] **DATA-03**: Pipeline ingests workout history from Hevy API (primary) with session details, sets, reps, weight
-- [ ] **DATA-04**: Pipeline ingests workout history from Strong CSV via Google Drive polling (fallback if Hevy unavailable)
-- [ ] **DATA-05**: Pipeline stores fetched data in local SQLite database for history and rolling calculations
+- [x] **DATA-01**: Pipeline pulls health data from the Fitbit Web API (Pixel Watch → Fitbit cloud) — Phase 2
+- [x] **DATA-01a**: Sleep: stages, wake count, time asleep vs time in bed, sleep efficiency — Phase 2
+- [x] **DATA-01b**: Sleep biometrics: overnight breathing rate, SpO2, skin temperature deviation — Phase 2
+- [x] **DATA-01c**: Heart: HRV (dailyRmssd + deepRmssd), resting heart rate, heart rate zones — Phase 2
+- [x] **DATA-01d**: Fitness: Active Zone Minutes, VO2 Max estimate — Phase 2
+- [x] **DATA-01e**: ECG rhythm classification when available; omit gracefully when absent — Phase 2
+- [x] **DATA-02**: Pipeline pulls weight, body fat %, and muscle mass from Withings API — Phase 3
+- [x] **DATA-03**: Pipeline ingests workout history from Hevy API (optional) — Phase 4
+- [x] **DATA-04**: Pipeline ingests workout history from Strong CSV via Google Drive polling — Phase 4
+- [x] **DATA-05**: Pipeline stores fetched data in local SQLite database — Phase 4
 
 ### Readiness & Coaching
 
-- [x] **COACH-01**: Pipeline computes readiness score (green/yellow/red) using HRV (daily + deep sleep RMSSD), resting HR, sleep quality (efficiency, deep/REM minutes, wake count), SpO2, and skin temp deviation — compared against personal rolling baselines, with plain-English reasoning
-- [x] **COACH-02**: Pipeline defaults to yellow readiness during 14-day cold start period with "building your baseline" note
-- [x] **COACH-03**: Pipeline tracks A/B/C session rotation by deriving next session from workout history
-- [x] **COACH-04**: Pipeline computes progressive overload targets per exercise (compound: +5lb, isolation: +2.5lb or +1 rep) based on last performance
-- [x] **COACH-05**: On rest days, brief includes active recovery suggestion and tomorrow's session preview with targets
+- [x] **COACH-01**: Readiness score (green/yellow/red) using HRV, resting HR, sleep quality, SpO2, skin temp — Phase 6
+- [x] **COACH-02**: Yellow readiness default during 14-day cold start — Phase 6
+- [x] **COACH-03**: A/B/C session rotation tracking — Phase 6
+- [x] **COACH-04**: Progressive overload targets per exercise with stall detection — Phase 6
+- [x] **COACH-05**: Rest day brief with active recovery suggestion and tomorrow's preview — Phase 6
 
 ### Body Composition
 
-- [ ] **BODY-01**: Pipeline computes 7-day rolling averages for weight, body fat %, and muscle mass
-- [ ] **BODY-02**: Pipeline computes weekly rate of change and flags if weight dropping too fast (>1% body weight/week) or stalling
+- [x] **BODY-01**: 7-day rolling averages for weight, body fat %, muscle mass — Phase 5
+- [x] **BODY-02**: Weekly rate of change with rapid loss/stall flags — Phase 5
 
 ### AI Brief
 
-- [x] **AI-01**: Pipeline builds structured prompt with all biometric, workout, and body comp data and sends to Claude API (claude-sonnet-4-20250514)
-- [x] **AI-02**: Claude response includes 5 sections: Readiness verdict, Today's Session (or rest day rec), Daily Targets (training/rest-day macros, hydration, step goal), Body Recomp Pulse, One Coaching Note
-- [x] **AI-03**: Prompt pins Claude to specific numbers from the data and constrains exercises to user's program
-- [x] **AI-04**: Workout header includes session duration estimate and exercise count (e.g., "~45 min | 6 exercises | Full Body 1")
-- [x] **AI-05**: Body Recomp Pulse shows human-readable fallback when trend data is insufficient (e.g., "Weight stable at 118lb. Expect meaningful trend data in 2-3 weeks.") instead of raw "None trend"
-- [x] **AI-06**: MAINTENANCE sessions framed positively ("lock in form, hit top of rep ranges to unlock progression") instead of demotivating "no progression today"
-- [x] **AI-07**: Coaching note must be unique and specific to today's data (form cue for heaviest lift, sleep-based recovery insight, etc.) — never generic
-- [x] **AI-08**: System prompt enforces 120-130g daily protein minimum for body recomp clients
+- [x] **AI-01**: Structured prompt with all data sent to Claude API — Phase 7
+- [x] **AI-02**: 5-section brief: readiness, workout, daily targets, body recomp, coaching note — Phase 7
+- [x] **AI-03**: Prompt pins Claude to specific numbers and constrains exercises — Phase 7
+- [x] **AI-04**: Workout header with session duration and exercise count — Post-phase
+- [x] **AI-05**: Human-readable fallback for insufficient trend data — Post-phase
+- [x] **AI-06**: Positive MAINTENANCE session framing — Post-phase
+- [x] **AI-07**: Data-specific coaching notes (never generic) — Post-phase
+- [x] **AI-08**: 120-130g protein floor enforced in system prompt — Post-phase
 
 ### Delivery & Operations
 
-- [x] **OPS-01**: Pipeline sends HTML morning brief email via Gmail at 8:30 AM CST daily
-- [x] **OPS-02**: Pipeline handles missing data gracefully -- sends degraded brief with available data and flags gaps
-- [ ] **OPS-03**: Pipeline manages OAuth tokens for Google and Withings with automatic refresh and atomic file persistence
-- [x] **OPS-04**: Pipeline sends failure notification email if it crashes, with error details
-- [x] **OPS-05**: Pipeline logs all operations to rotating log file (fetch results, token refreshes, errors)
-- [x] **OPS-06**: Pipeline supports `--dry-run` flag to print email to stdout instead of sending
+- [x] **OPS-01**: HTML morning brief email via Gmail SMTP at 8:30 AM CST — Phase 8
+- [x] **OPS-02**: Graceful degradation with partial briefs — Phase 9
+- [x] **OPS-03**: OAuth token management with automatic refresh — Phase 3
+- [x] **OPS-04**: Failure notification email with error details — Phase 8
+- [x] **OPS-05**: Rotating log file for all operations — Phase 8
+- [x] **OPS-06**: `--dry-run` flag support — Phase 8
 
 ### Configuration
 
-- [ ] **CFG-01**: Training program (A/B/C sessions with exercises) defined in `program.json`, editable without code changes
-- [ ] **CFG-02**: Credentials stored in `.env` file, never in source code
-- [ ] **CFG-03**: Readiness thresholds, overload increments, and other constants configurable in `config.py`
+- [x] **CFG-01**: Training program in `program.json` — Phase 1
+- [x] **CFG-02**: Credentials in `.env` — Phase 1
+- [x] **CFG-03**: Configurable thresholds in `config.py` — Phase 1
 
 ### Security
 
-- [x] **SEC-01**: OAuth tokens stored using system keychain (`keyring` library) instead of plaintext JSON; fall back to encrypted file if keychain unavailable
-- [x] **SEC-02**: `.env` and `token_store.json` files created with `chmod 600` (owner-only read/write) permissions
-- [x] **SEC-03**: Pre-commit hook rejects commits containing API key patterns (e.g., `sk-ant-`, OAuth tokens, client secrets)
-- [x] **SEC-04**: Strong CSV input sanitized before prompt inclusion — strip/escape content that could act as prompt injection
-- [x] **SEC-05**: All external API responses validated for expected shape before use (Withings, Google Fit, Hevy)
-- [x] **SEC-06**: Python dependencies pinned to exact versions in `requirements.txt` (no `>=` ranges)
-- [x] **SEC-07**: Config loader uses absolute paths so cron execution doesn't break file resolution
-- [x] **SEC-08**: No personally identifiable information (name, email) included in Claude API prompts
-- [x] **SEC-09**: Google OAuth scoped to a dedicated Google account (not personal), isolating Drive/Gmail access from primary account
-- [x] **SEC-10**: Google Drive scope documented — `drive.readonly` kept on dedicated account (`drive.file` breaks CSV workflow; account isolation provides equivalent security)
-- [x] **SEC-11**: Withings developer app registered under a separate email, not the primary Withings account
-- [x] **SEC-12**: Setup guide documents how to rotate each credential (Anthropic key, Google OAuth, Withings OAuth) with quarterly rotation reminder
-- [x] **SEC-13**: Pipeline enforces a global timeout (60 seconds) so hung API calls don't leave zombie processes
-- [x] **SEC-14**: Cron job runs as a dedicated OS user with minimal permissions, not the user's main login
-- [x] **SEC-15**: Log files auto-deleted after 30 days to avoid accumulating personal health data on disk
+- [x] **SEC-01** through **SEC-15**: Complete — Phases 10-12
 
 ## v2 Requirements
 
-### Conversational
+### Nutrition Coaching
 
-- **CONV-01**: User can reply to morning brief email with context ("bad night", "only 30 min") and receive updated recommendation within minutes
-- **CONV-02**: Pipeline monitors Gmail inbox for replies to brief emails
+- [ ] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API
+- [ ] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope
+- [ ] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets
+- [ ] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day
+- [ ] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching)
+- [ ] **NUTR-06**: Pipeline computes weekly rolling average for each macro
+- [ ] **NUTR-07**: System enforces 100-120g daily protein floor
+
+### Zone 2 Cardio
+
+- [ ] **CARDIO-01**: Pipeline recommends up to 2 zone 2 cardio sessions per week on non-lifting days
+- [ ] **CARDIO-02**: Cardio recommendations gated on readiness (green or strong yellow only)
+- [ ] **CARDIO-03**: Session duration scaled by readiness, capped at 45 minutes
+- [ ] **CARDIO-04**: Each recommendation includes 2-3 modality options (from: treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster)
+- [ ] **CARDIO-05**: Personalized zone 2 HR range calculated via Karvonen formula (age + resting HR)
+- [ ] **CARDIO-06**: Sauna recommended as optional recovery on appropriate days
+- [ ] **CARDIO-07**: Pipeline tracks completed cardio sessions to enforce weekly cap of 2
+- [ ] **CARDIO-08**: 4-week ramp-up period (1 session/week for first 4 weeks, then up to 2)
+
+### Conversational Replies
+
+- [ ] **REPLY-01**: IMAP poller detects replies to the morning brief email
+- [ ] **REPLY-02**: Poller runs via launchd every 5 minutes, 8 AM - 12 PM daily
+- [ ] **REPLY-03**: "Resend" keyword triggers full pipeline re-run with fresh data
+- [ ] **REPLY-04**: Free-text reply interpreted by Claude and generates adjusted brief
+- [ ] **REPLY-05**: Adjusted brief sent as a new email (not thread reply)
+- [ ] **REPLY-06**: Loop prevention: system never replies to its own emails
+- [ ] **REPLY-07**: Claude sees the original brief context when interpreting adjustments
+- [ ] **REPLY-08**: Time constraint handling (e.g., "only 30 min today" adjusts workout)
+
+## Future Requirements (v3+)
 
 ### Smart Coaching
 
@@ -88,85 +103,70 @@
 - **SMART-02**: Pipeline tracks weekly volume per muscle group and flags if too low (<10 sets) or too high (>20 sets)
 - **SMART-03**: Pipeline detects body recomp phase (cut/bulk/maintenance) from trends and adjusts coaching tone
 
-### Nutrition Integration
-
-- **NUTR-01**: Pipeline syncs with Chronometer app to pull calorie and macro data
-- **NUTR-02**: Brief includes nutrition insight alongside body comp trends
-
 ## Out of Scope
 
 | Feature | Reason |
 |---------|--------|
-| Calorie/macro *tracking* (food logging) in v1 | Chronometer handles this; integrate in v2. Note: Daily Targets card now provides macro *recommendations* (AI-02) but doesn't track intake |
+| Calorie counting in brief | Focus on macro targets, not total calories |
+| Specific food logging | Cronometer handles this; we consume macro totals via Fitbit sync |
+| Biking/rowing as cardio | User preference — uncomfortable/disliked |
 | Social/community features | Single-user personal tool |
 | Workout video/animation library | Strong/Hevy handle in-gym UX |
 | Real-time workout tracking | Strong/Hevy handle this; we consume their data |
-| ~~Detailed sleep stage analysis~~ | ~~Total hours + score sufficient for readiness~~ — **NOW IN SCOPE (DATA-01a/b)** |
-| Cardio programming | User's goal is 3x/week strength, not endurance |
 | Custom program builder | A/B/C templates in config file is sufficient |
 | Gamification | Counterproductive for recovery-aware programming |
-| Mobile app | Email delivery is sufficient for v1 |
+| Mobile app | Email delivery is sufficient |
 | Multi-user support | Single user, personal pipeline |
+| Fiber tracking | User decided not needed |
 
 ## Traceability
 
+### v1 (Complete)
+
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DATA-01 | Phase 2 | Complete |
-| DATA-01a | Phase 2 | Complete |
-| DATA-01b | Phase 2 | Complete |
-| DATA-01c | Phase 2 | Complete |
-| DATA-01d | Phase 2 | Complete |
-| DATA-01e | Phase 2 | Complete |
-| DATA-02 | Phase 3 | Complete |
-| DATA-03 | Phase 4 | Complete |
-| DATA-04 | Phase 4 | Complete |
-| DATA-05 | Phase 4 | Complete |
-| COACH-01 | Phase 6 | Complete |
-| COACH-02 | Phase 6 | Complete |
-| COACH-03 | Phase 6 | Complete |
-| COACH-04 | Phase 6 | Complete |
-| COACH-05 | Phase 6 | Complete |
-| BODY-01 | Phase 5 | Complete |
-| BODY-02 | Phase 5 | Complete |
-| AI-01 | Phase 7 | Complete |
-| AI-02 | Phase 7 | Complete |
-| AI-03 | Phase 7 | Complete |
-| AI-04 | Post-phase | Complete |
-| AI-05 | Post-phase | Complete |
-| AI-06 | Post-phase | Complete |
-| AI-07 | Post-phase | Complete |
-| AI-08 | Post-phase | Complete |
-| OPS-01 | Phase 8 | Complete |
-| OPS-02 | Phase 9 | Complete |
-| OPS-03 | Phase 3 | Complete |
-| OPS-04 | Phase 8 | Complete |
-| OPS-05 | Phase 8 | Complete |
-| OPS-06 | Phase 8 | Complete |
-| CFG-01 | Phase 1 | Complete |
-| CFG-02 | Phase 1 | Complete |
-| CFG-03 | Phase 1 | Complete |
-| SEC-01 | Phase 11 | Complete |
-| SEC-02 | Phase 11 | Complete |
-| SEC-03 | Phase 11 | Complete |
-| SEC-04 | Phase 10 | Complete |
-| SEC-05 | Phase 10 | Complete |
-| SEC-06 | Phase 11 | Complete |
-| SEC-07 | Phase 10 | Complete |
-| SEC-08 | Phase 10 | Complete |
-| SEC-09 | Phase 12 | Complete |
-| SEC-10 | Phase 12 | Complete |
-| SEC-11 | Phase 12 | Complete |
-| SEC-12 | Phase 12 | Complete |
-| SEC-13 | Phase 10 | Complete |
-| SEC-14 | Phase 12 | Complete |
-| SEC-15 | Phase 12 | Complete |
+| DATA-01 through DATA-05 | Phases 2-4 | Complete |
+| COACH-01 through COACH-05 | Phase 6 | Complete |
+| BODY-01, BODY-02 | Phase 5 | Complete |
+| AI-01 through AI-08 | Phase 7 + Post-phase | Complete |
+| OPS-01 through OPS-06 | Phases 3, 8, 9 | Complete |
+| CFG-01 through CFG-03 | Phase 1 | Complete |
+| SEC-01 through SEC-15 | Phases 10-12 | Complete |
+
+### v2 (Pending — phases TBD by roadmap)
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| NUTR-01 | TBD | Pending |
+| NUTR-02 | TBD | Pending |
+| NUTR-03 | TBD | Pending |
+| NUTR-04 | TBD | Pending |
+| NUTR-05 | TBD | Pending |
+| NUTR-06 | TBD | Pending |
+| NUTR-07 | TBD | Pending |
+| CARDIO-01 | TBD | Pending |
+| CARDIO-02 | TBD | Pending |
+| CARDIO-03 | TBD | Pending |
+| CARDIO-04 | TBD | Pending |
+| CARDIO-05 | TBD | Pending |
+| CARDIO-06 | TBD | Pending |
+| CARDIO-07 | TBD | Pending |
+| CARDIO-08 | TBD | Pending |
+| REPLY-01 | TBD | Pending |
+| REPLY-02 | TBD | Pending |
+| REPLY-03 | TBD | Pending |
+| REPLY-04 | TBD | Pending |
+| REPLY-05 | TBD | Pending |
+| REPLY-06 | TBD | Pending |
+| REPLY-07 | TBD | Pending |
+| REPLY-08 | TBD | Pending |
 
 **Coverage:**
-- v1 requirements: 49 total
-- Mapped to phases: 49
-- Unmapped: 0
+- v1 requirements: 49 total (all complete)
+- v2 requirements: 23 total
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 23
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-09 — added AI-04 through AI-08 (email prompt refinements from coaching critique: daily targets, session duration, trend fallbacks, positive framing, data-specific coaching, protein enforcement)*
+*Last updated: 2026-03-13 — v2 requirements added (nutrition coaching, zone 2 cardio, conversational replies)*
