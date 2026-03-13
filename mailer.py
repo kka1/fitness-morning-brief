@@ -283,6 +283,7 @@ def _parse_brief_sections(brief_text: str) -> dict[str, str]:
         r"daily\s*targets": "daily_targets",
         r"nutrition.*activity": "daily_targets",
         r"fuel.*move": "daily_targets",
+        r"nutrition\s+coaching": "nutrition_coaching",
         r"body\s*recomp": "recomp",
         r"coaching\s*note": "coaching",
         r"train\s*smart": "coaching",
@@ -378,6 +379,166 @@ def _md_to_html(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Nutrition card helpers
+# ---------------------------------------------------------------------------
+
+def _macro_progress_bar(actual: float, target: float, color: str, label: str) -> str:
+    """Render a Gmail-safe table-based macro progress bar.
+
+    Shows label with actual/target and a colored fill bar.
+    Uses table-based rendering (no CSS position:absolute -- Gmail strips it).
+    """
+    if target <= 0:
+        pct = 0
+    else:
+        pct = min(100, round((actual / target) * 100))
+
+    # Over-target indicator
+    over = actual > target
+    border_color = "#ef5350" if over else color
+
+    return f"""\
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0;">
+  <tr>
+    <td style="font-family:{FONT_STACK};font-size:12px;color:{ON_SURFACE_VARIANT};padding-bottom:2px;width:60px;">
+      {label}
+    </td>
+    <td style="font-family:{FONT_STACK};font-size:12px;color:{ON_SURFACE};padding-bottom:2px;text-align:right;">
+      {actual:.0f}g / {target:.0f}g ({pct}%)
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="background:#e8e8e8;border-radius:4px;overflow:hidden;border:1px solid {border_color};">
+        <tr>
+          <td style="width:{pct}%;background:{color};height:8px;border-radius:3px;">&nbsp;</td>
+          <td style="height:8px;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>"""
+
+
+def _build_nutrition_card(
+    nutrition_data,   # NutritionData or None
+    macro_targets,    # MacroTargets or None
+    nutrition_averages: dict | None = None,
+    nutrition_coaching_text: str = "",
+) -> str:
+    """Build the nutrition card with progress bars and macro table.
+
+    Returns empty string when macro_targets is None.
+    When nutrition_data has no data, shows targets only (silent skip).
+    """
+    if macro_targets is None:
+        return ""
+
+    PROTEIN_COLOR = "#42a5f5"   # blue
+    CARBS_COLOR = "#66bb6a"     # green
+    FAT_COLOR = "#ffa726"       # orange
+
+    day_type = "Training Day" if macro_targets.is_training_day else "Rest Day"
+
+    # Build content parts
+    parts = []
+
+    # Day type badge
+    badge_bg = "#e3f2fd" if macro_targets.is_training_day else "#f3e5f5"
+    badge_color = "#1565c0" if macro_targets.is_training_day else "#7b1fa2"
+    parts.append(
+        f'<table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">'
+        f'<tr><td style="background:{badge_bg};color:{badge_color};font-family:{FONT_STACK};'
+        f'font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;'
+        f'letter-spacing:0.5px;text-transform:uppercase;">{day_type}</td></tr></table>'
+    )
+
+    has_intake = nutrition_data is not None and nutrition_data.has_data
+
+    if has_intake:
+        # Calories summary
+        cal_pct = round((nutrition_data.calories / macro_targets.calories) * 100) if macro_targets.calories > 0 else 0
+        parts.append(
+            f'<p style="margin:4px 0 8px 0;font-family:{FONT_STACK};font-size:14px;'
+            f'color:{ON_SURFACE};font-weight:600;">'
+            f'Calories: {nutrition_data.calories} / {macro_targets.calories} ({cal_pct}%)</p>'
+        )
+
+        # Progress bars for P/C/F
+        parts.append(_macro_progress_bar(
+            nutrition_data.protein_g, macro_targets.protein_g, PROTEIN_COLOR, "Protein"
+        ))
+        parts.append(_macro_progress_bar(
+            nutrition_data.carbs_g, macro_targets.carbs_g, CARBS_COLOR, "Carbs"
+        ))
+        parts.append(_macro_progress_bar(
+            nutrition_data.fat_g, macro_targets.fat_g, FAT_COLOR, "Fat"
+        ))
+
+        # Adjustments note
+        if macro_targets.has_yesterday_data and macro_targets.adjustments:
+            adj = macro_targets.adjustments
+            adj_parts = []
+            for macro_name in ("protein", "carbs", "fat"):
+                val = adj.get(macro_name, "")
+                if val and val != "+0g (on target)" and val != "+0g (no data)":
+                    adj_parts.append(f"{macro_name.capitalize()}: {val}")
+            if adj_parts:
+                parts.append(
+                    f'<p style="margin:8px 0 0 0;font-family:{FONT_STACK};font-size:11px;'
+                    f'color:{ON_SURFACE_VARIANT};font-style:italic;">'
+                    f'Adjustments: {", ".join(adj_parts)}</p>'
+                )
+    else:
+        # No yesterday data: show targets only
+        parts.append(
+            f'<p style="margin:4px 0 8px 0;font-family:{FONT_STACK};font-size:14px;'
+            f'color:{ON_SURFACE};font-weight:600;">'
+            f'Today\'s Targets: {macro_targets.calories} cal</p>'
+        )
+        parts.append(
+            f'<table cellpadding="0" cellspacing="0" border="0" width="100%">'
+            f'<tr>'
+            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
+            f'Protein: {macro_targets.protein_g}g</td>'
+            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
+            f'Carbs: {macro_targets.carbs_g}g</td>'
+            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
+            f'Fat: {macro_targets.fat_g}g</td>'
+            f'</tr></table>'
+        )
+        parts.append(
+            f'<p style="margin:8px 0 0 0;font-family:{FONT_STACK};font-size:11px;'
+            f'color:{ON_SURFACE_VARIANT};font-style:italic;">'
+            f'No intake data from yesterday -- showing targets only.</p>'
+        )
+
+    # Weekly averages
+    if nutrition_averages is not None:
+        na = nutrition_averages
+        parts.append(
+            f'<p style="margin:8px 0 0 0;font-family:{FONT_STACK};font-size:11px;'
+            f'color:{ON_SURFACE_VARIANT};">'
+            f'{na["days"]}-day avg: {na["avg_calories"]:.0f} cal '
+            f'| P {na["avg_protein_g"]:.0f}g '
+            f'| C {na["avg_carbs_g"]:.0f}g '
+            f'| F {na["avg_fat_g"]:.0f}g</p>'
+        )
+
+    # Nutrition coaching text from Claude
+    if nutrition_coaching_text:
+        parts.append(
+            f'<div style="margin:12px 0 0 0;padding:8px 0 0 0;'
+            f'border-top:1px solid {OUTLINE};">'
+            f'{_md_to_html(nutrition_coaching_text)}</div>'
+        )
+
+    content = "\n".join(parts)
+    return _card("Nutrition", "\U0001f372", content)
+
+
+# ---------------------------------------------------------------------------
 # Main HTML formatter
 # ---------------------------------------------------------------------------
 
@@ -387,6 +548,9 @@ def format_brief_html(
     bio=None,
     body_comp=None,
     source_status: dict | None = None,
+    nutrition_data=None,
+    macro_targets=None,
+    nutrition_averages: dict | None = None,
 ) -> str:
     """Build a Material Design HTML email from Claude's brief + structured data.
 
@@ -546,13 +710,14 @@ def format_brief_html(
             )
     session_card = _card("Today's Workout", "🏋️", workout_notice + session_content)
 
-    # --- Daily Targets card ---
-    daily_targets_text = sections.get("daily_targets", "")
-    if daily_targets_text:
-        daily_targets_content = _md_to_html(daily_targets_text)
-    else:
-        daily_targets_content = "No daily targets available."
-    daily_targets_card = _card("Daily Targets", "🎯", daily_targets_content)
+    # --- Nutrition card (replaces Daily Targets) ---
+    nutrition_coaching_text = sections.get("nutrition_coaching", "")
+    nutrition_card = _build_nutrition_card(
+        nutrition_data,
+        macro_targets,
+        nutrition_averages=nutrition_averages,
+        nutrition_coaching_text=nutrition_coaching_text,
+    )
 
     # --- Body recomp card (with Withings degradation notice) ---
     withings_notice = ""
@@ -644,8 +809,8 @@ def format_brief_html(
           <!-- Today's Workout -->
           <tr><td>{session_card}</td></tr>
 
-          <!-- Daily Targets -->
-          <tr><td>{daily_targets_card}</td></tr>
+          <!-- Nutrition -->
+          <tr><td>{nutrition_card}</td></tr>
 
           <!-- Body Recomp -->
           <tr><td>{recomp_card}</td></tr>
@@ -695,8 +860,9 @@ def send_brief_smtp(
     """
     # Build MIME message
     msg = MIMEMultipart("alternative")
+    sender = config.SENDER_EMAIL
     msg["To"] = to
-    msg["From"] = to  # sending to self
+    msg["From"] = sender
     msg["Subject"] = subject
     msg.attach(MIMEText(plain_text, "plain"))
     msg.attach(MIMEText(html_body, "html"))
@@ -713,8 +879,8 @@ def send_brief_smtp(
     context = ssl.create_default_context()
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as server:
-            server.login(to, config.GMAIL_APP_PASSWORD)
-            server.sendmail(to, to, msg.as_string())
+            server.login(sender, config.GMAIL_APP_PASSWORD)
+            server.sendmail(sender, to, msg.as_string())
         logger.info("Email sent to %s — Subject: %s", to, subject)
         return True
     except smtplib.SMTPAuthenticationError:
