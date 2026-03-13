@@ -10,6 +10,7 @@ from statistics import mean
 import anthropic
 
 import config
+from data_fetchers import NutritionData
 
 logger = logging.getLogger("fitness_brief")
 
@@ -429,6 +430,203 @@ def analyze_body_composition(
         has_sufficient_data=has_sufficient,
         data_note=data_note,
     )
+
+
+# ---------------------------------------------------------------------------
+# 1c. Nutrition: macro targets and compensation
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class MacroTargets:
+    """Today's adjusted macro targets."""
+
+    calories: int
+    protein_g: int
+    carbs_g: int
+    fat_g: int
+    is_training_day: bool
+    has_yesterday_data: bool  # False = flat defaults used
+    adjustments: dict  # Per-macro adjustment details for Claude coaching
+
+
+def compute_macro_targets(
+    weight_kg: float | None,
+    is_training_day: bool,
+    yesterday_nutrition: NutritionData | None = None,
+) -> MacroTargets | None:
+    """Compute today's macro targets with carb cycling and compensation.
+
+    When yesterday's data is available, applies carb cycling (different carb/fat
+    split for training vs rest days) and moderate compensation (50% of yesterday's
+    overage/underage). When no data is available, returns flat defaults that are
+    identical regardless of is_training_day.
+
+    Args:
+        weight_kg: Current body weight in kg (None = can't compute).
+        is_training_day: Whether today is a training day.
+        yesterday_nutrition: Yesterday's actual intake (None or is_missing = flat defaults).
+
+    Returns:
+        MacroTargets with adjusted values, or None if weight_kg is None.
+    """
+    if weight_kg is None:
+        return None
+
+    nc = config.NUTRITION_CONFIG
+    weight_lbs = weight_kg * 2.20462
+
+    # Baseline protein is constant across training/rest days
+    protein_g = nc["protein_g_per_lb"] * weight_lbs
+
+    # ------------------------------------------------------------------
+    # Early return: no yesterday data -> flat defaults (no carb cycling)
+    # ------------------------------------------------------------------
+    if yesterday_nutrition is None or yesterday_nutrition.is_missing:
+        flat_cal_per_lb = (nc["training_day_cal_per_lb"] + nc["rest_day_cal_per_lb"]) / 2.0
+        flat_cal = flat_cal_per_lb * weight_lbs
+        flat_carb_pct = (nc["training_day_carb_pct"] + nc["rest_day_carb_pct"]) / 2.0
+
+        remaining = flat_cal - (protein_g * 4)
+        carbs_g = (remaining * flat_carb_pct) / 4
+        fat_g = (remaining - carbs_g * 4) / 9
+
+        # Floor enforcement
+        protein_g = max(protein_g, nc["protein_floor_g"])
+        fat_g = max(fat_g, nc["fat_floor_g"])
+        carbs_g = max(carbs_g, 0)  # carbs can't go negative
+
+        # Recalculate calories after floor enforcement
+        calories = round(protein_g * 4 + carbs_g * 4 + fat_g * 9)
+
+        return MacroTargets(
+            calories=calories,
+            protein_g=round(protein_g),
+            carbs_g=round(carbs_g),
+            fat_g=round(fat_g),
+            is_training_day=is_training_day,
+            has_yesterday_data=False,
+            adjustments={"note": "flat defaults (no tracking data)"},
+        )
+
+    # ------------------------------------------------------------------
+    # Carb-cycled baseline (only when yesterday data IS available)
+    # ------------------------------------------------------------------
+    if is_training_day:
+        total_cal = nc["training_day_cal_per_lb"] * weight_lbs
+        carb_pct = nc["training_day_carb_pct"]
+    else:
+        total_cal = nc["rest_day_cal_per_lb"] * weight_lbs
+        carb_pct = nc["rest_day_carb_pct"]
+
+    remaining = total_cal - (protein_g * 4)
+    carbs_g = (remaining * carb_pct) / 4
+    fat_g = (remaining - carbs_g * 4) / 9
+
+    # ------------------------------------------------------------------
+    # Compensation: adjust based on yesterday's actual vs target
+    # We use today's is_training_day as an approximation for yesterday's
+    # training status since we don't have perfect knowledge of yesterday's
+    # session schedule at this point.
+    # ------------------------------------------------------------------
+    comp_rate = nc["compensation_rate"]
+    adjustments: dict = {}
+
+    # Compute what yesterday's target WOULD have been
+    # (using same is_training_day as today -- approximation, see comment above)
+    yday_protein_target = protein_g  # same regardless of day type
+    yday_remaining = total_cal - (yday_protein_target * 4)
+    yday_carbs_target = (yday_remaining * carb_pct) / 4
+    yday_fat_target = (yday_remaining - yday_carbs_target * 4) / 9
+
+    # Protein compensation
+    if yesterday_nutrition.protein_g is not None:
+        p_delta = yesterday_nutrition.protein_g - yday_protein_target
+        p_adj = round(-p_delta * comp_rate)
+        protein_g += p_adj
+        if p_adj == 0:
+            adjustments["protein"] = "+0g (on target)"
+        else:
+            direction = "over" if p_delta > 0 else "under"
+            adjustments["protein"] = f"{p_adj:+d}g ({direction} by {abs(round(p_delta))}g yesterday)"
+    else:
+        adjustments["protein"] = "+0g (no data)"
+
+    # Carbs compensation
+    if yesterday_nutrition.carbs_g is not None:
+        c_delta = yesterday_nutrition.carbs_g - yday_carbs_target
+        c_adj = round(-c_delta * comp_rate)
+        carbs_g += c_adj
+        if c_adj == 0:
+            adjustments["carbs"] = "+0g (on target)"
+        else:
+            direction = "over" if c_delta > 0 else "under"
+            adjustments["carbs"] = f"{c_adj:+d}g ({direction} by {abs(round(c_delta))}g yesterday)"
+    else:
+        adjustments["carbs"] = "+0g (no data)"
+
+    # Fat compensation
+    if yesterday_nutrition.fat_g is not None:
+        f_delta = yesterday_nutrition.fat_g - yday_fat_target
+        f_adj = round(-f_delta * comp_rate)
+        fat_g += f_adj
+        if f_adj == 0:
+            adjustments["fat"] = "+0g (on target)"
+        else:
+            direction = "over" if f_delta > 0 else "under"
+            adjustments["fat"] = f"{f_adj:+d}g ({direction} by {abs(round(f_delta))}g yesterday)"
+    else:
+        adjustments["fat"] = "+0g (no data)"
+
+    # ------------------------------------------------------------------
+    # Floor enforcement (always applied)
+    # ------------------------------------------------------------------
+    protein_g = max(protein_g, nc["protein_floor_g"])
+    fat_g = max(fat_g, nc["fat_floor_g"])
+    carbs_g = max(carbs_g, 0)  # carbs can't go negative after compensation
+
+    # Recalculate calories after floors and compensation
+    calories = round(protein_g * 4 + carbs_g * 4 + fat_g * 9)
+
+    return MacroTargets(
+        calories=calories,
+        protein_g=round(protein_g),
+        carbs_g=round(carbs_g),
+        fat_g=round(fat_g),
+        is_training_day=is_training_day,
+        has_yesterday_data=True,
+        adjustments=adjustments,
+    )
+
+
+def compute_nutrition_averages(
+    nutrition_history: list[dict],
+) -> dict | None:
+    """Compute weekly rolling averages from stored nutrition history.
+
+    Args:
+        nutrition_history: Output from WorkoutStore.get_nutrition_history().
+            Each dict has keys: date, calories, protein_g, carbs_g, fat_g.
+
+    Returns:
+        Dict with days count and averaged macros, or None if no history.
+    """
+    if not nutrition_history:
+        return None
+
+    n = len(nutrition_history)
+    avg_cal = round(sum(d["calories"] for d in nutrition_history) / n, 1)
+    avg_protein = round(sum(d["protein_g"] for d in nutrition_history) / n, 1)
+    avg_carbs = round(sum(d["carbs_g"] for d in nutrition_history) / n, 1)
+    avg_fat = round(sum(d["fat_g"] for d in nutrition_history) / n, 1)
+
+    return {
+        "days": n,
+        "avg_calories": avg_cal,
+        "avg_protein_g": avg_protein,
+        "avg_carbs_g": avg_carbs,
+        "avg_fat_g": avg_fat,
+    }
 
 
 # ---------------------------------------------------------------------------
