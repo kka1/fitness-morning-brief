@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-03-13)
 ## Current Position
 
 Phase: 14 of 16 (Nutrition Coaching)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-03-13 -- Completed 14-01-PLAN.md (nutrition data layer)
+Last activity: 2026-03-13 -- Completed 14-02-PLAN.md (macro targets engine)
 
-Progress: [██████████████████████████░░░░] 88% (v1 complete, v2 phase 14: 1/3 plans)
+Progress: [███████████████████████████░░░] 89% (v1 complete, v2 phase 14: 2/3 plans)
 
 ## v1 Performance (archived)
 
@@ -35,6 +35,8 @@ Key decisions relevant to v2:
 - Reply watcher as separate launchd job, not daemon
 - Adjusted briefs sent as new emails, not thread replies
 - max_tokens increase to 2000 needed before adding nutrition/cardio prompt sections
+- Yesterday's training status approximated using today's is_training_day for compensation calc
+- Carbs floor at 0g prevents negative values after heavy compensation
 
 ### Pending Todos
 
@@ -48,5 +50,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Completed 14-01-PLAN.md (nutrition data layer)
+Stopped at: Completed 14-02-PLAN.md (macro targets engine)
 Resume file: None
