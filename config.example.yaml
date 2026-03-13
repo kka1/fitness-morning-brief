@@ -125,7 +125,7 @@ nutrition:
   rest_day_cal_per_lb: 12.5      # calories per pound on rest days
   protein_floor_g: 100           # minimum daily protein (grams)
   fat_floor_g: 50                # minimum daily fat (grams)
-  compensation_rate: 0.5         # fraction of yesterday's over/under to compensate
+  compensation_rate: 0.3         # fraction of yesterday's over/under to compensate
   partial_logging_threshold: 800 # calories below this = treat as missing
   training_day_carb_pct: 0.45    # % of remaining cals from carbs on training day
   rest_day_carb_pct: 0.30        # % of remaining cals from carbs on rest day

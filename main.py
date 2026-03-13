@@ -417,7 +417,21 @@ def main() -> None:
             with log_step(logger, "Compute macro targets"):
                 is_training = not session_plan.is_rest_day
                 weight_kg = body_comp_latest.weight_kg
-                macro_targets = compute_macro_targets(weight_kg, is_training, nutrition_data)
+
+                # Check if yesterday was a training day (for accurate compensation)
+                yesterday_was_training = None
+                try:
+                    store_tmp = WorkoutStore()
+                    yesterday_was_training = store_tmp.had_workout_on(yesterday)
+                    store_tmp.close()
+                    logger.info("Yesterday was %s", "training" if yesterday_was_training else "rest")
+                except Exception:
+                    pass  # fall back to blended baseline
+
+                macro_targets = compute_macro_targets(
+                    weight_kg, is_training, nutrition_data,
+                    yesterday_was_training=yesterday_was_training,
+                )
                 if macro_targets is not None:
                     logger.info(
                         "Macro targets: %d cal | P %dg | C %dg | F %dg (%s)",

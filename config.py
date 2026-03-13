@@ -152,7 +152,7 @@ NUTRITION_CONFIG: dict = {
     "rest_day_cal_per_lb": _nutrition.get("rest_day_cal_per_lb", 12.5),
     "protein_floor_g": _nutrition.get("protein_floor_g", 100),
     "fat_floor_g": _nutrition.get("fat_floor_g", 50),
-    "compensation_rate": _nutrition.get("compensation_rate", 0.5),
+    "compensation_rate": _nutrition.get("compensation_rate", 0.3),
     "partial_logging_threshold": _nutrition.get("partial_logging_threshold", 800),
     "training_day_carb_pct": _nutrition.get("training_day_carb_pct", 0.45),
     "rest_day_carb_pct": _nutrition.get("rest_day_carb_pct", 0.30),

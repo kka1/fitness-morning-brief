@@ -454,18 +454,21 @@ def compute_macro_targets(
     weight_kg: float | None,
     is_training_day: bool,
     yesterday_nutrition: NutritionData | None = None,
+    yesterday_was_training: bool | None = None,
 ) -> MacroTargets | None:
     """Compute today's macro targets with carb cycling and compensation.
 
     When yesterday's data is available, applies carb cycling (different carb/fat
-    split for training vs rest days) and moderate compensation (50% of yesterday's
-    overage/underage). When no data is available, returns flat defaults that are
+    split for training vs rest days) and moderate compensation based on yesterday's
+    overage/underage. When no data is available, returns flat defaults that are
     identical regardless of is_training_day.
 
     Args:
         weight_kg: Current body weight in kg (None = can't compute).
         is_training_day: Whether today is a training day.
         yesterday_nutrition: Yesterday's actual intake (None or is_missing = flat defaults).
+        yesterday_was_training: Whether yesterday was a training day (from workout DB).
+            If None, falls back to blended avg of training/rest targets.
 
     Returns:
         MacroTargets with adjusted values, or None if weight_kg is None.
@@ -524,21 +527,26 @@ def compute_macro_targets(
     fat_g = (remaining - carbs_g * 4) / 9
 
     # ------------------------------------------------------------------
-    # Compensation: adjust based on yesterday's actual vs target
-    # We use blended (average of training/rest) targets for yesterday's
-    # baseline since we don't know yesterday's day type. This prevents
-    # wild swings where a normal training-day intake looks like a massive
-    # overshoot when evaluated against today's rest-day targets.
+    # Compensation: adjust based on yesterday's actual vs yesterday's
+    # correct target. Uses yesterday's actual day type from workout DB
+    # when available; falls back to blended avg if unknown.
     # ------------------------------------------------------------------
     comp_rate = nc["compensation_rate"]
     adjustments: dict = {}
 
-    # Compute yesterday's target using blended baseline (avg of training/rest)
-    # so compensation doesn't depend on today's day type
+    # Compute yesterday's target using yesterday's actual day type
     yday_protein_target = protein_g  # same regardless of day type
-    yday_cal = ((nc["training_day_cal_per_lb"] + nc["rest_day_cal_per_lb"]) / 2.0) * weight_lbs
+    if yesterday_was_training is True:
+        yday_cal = nc["training_day_cal_per_lb"] * weight_lbs
+        yday_carb_pct = nc["training_day_carb_pct"]
+    elif yesterday_was_training is False:
+        yday_cal = nc["rest_day_cal_per_lb"] * weight_lbs
+        yday_carb_pct = nc["rest_day_carb_pct"]
+    else:
+        # Unknown — use blended avg as fallback
+        yday_cal = ((nc["training_day_cal_per_lb"] + nc["rest_day_cal_per_lb"]) / 2.0) * weight_lbs
+        yday_carb_pct = (nc["training_day_carb_pct"] + nc["rest_day_carb_pct"]) / 2.0
     yday_remaining = yday_cal - (yday_protein_target * 4)
-    yday_carb_pct = (nc["training_day_carb_pct"] + nc["rest_day_carb_pct"]) / 2.0
     yday_carbs_target = (yday_remaining * yday_carb_pct) / 4
     yday_fat_target = (yday_remaining - yday_carbs_target * 4) / 9
 

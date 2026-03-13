@@ -578,6 +578,15 @@ class WorkoutStore:
             for row in rows
         ]
 
+    def had_workout_on(self, target_date: date) -> bool:
+        """Check if a workout occurred on the given date."""
+        date_str = target_date.isoformat()
+        row = self.conn.execute(
+            "SELECT 1 FROM workouts WHERE date(start_time) = ? LIMIT 1",
+            (date_str,),
+        ).fetchone()
+        return row is not None
+
     def get_last_session_info(self) -> dict | None:
         """Get the most recent workout's title and date.
 
