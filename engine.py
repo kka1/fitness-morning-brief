@@ -1352,11 +1352,26 @@ def build_system_prompt(readiness_status: str = "green") -> str:
             "Include one body recomp insight referencing week-over-week trends.\n"
         )
 
+    cardio_rules = (
+        "\n"
+        "CARDIO RECOMMENDATION RULES:\n"
+        "- On rest days, a CARDIO section may appear in the user message with a zone 2 recommendation.\n"
+        "- When present, incorporate the cardio recommendation into the '## Today's Session' section.\n"
+        "- Show the HR target as a simple range: 'Keep HR between X-Y bpm' -- do NOT mention Karvonen, HRR, percentages, or formula details.\n"
+        "- Present modalities as: 'Recommended: [primary] (duration) -- or: [alt1], [alt2]'\n"
+        "- Scale your enthusiasm to readiness: green = encourage pushing the full duration, yellow = emphasize keeping it easy.\n"
+        "- Do NOT mention cardio on training days. Training days focus purely on lifting.\n"
+        "- When a sauna suggestion is present, add a brief one-liner at the end of Today's Session: "
+        "'Consider a sauna session today for recovery.'\n"
+    )
+
     section_format = (
         "\n"
         "RESPONSE FORMAT -- use these EXACT section headers:\n"
         "## Readiness\n"
         "## Today's Session\n"
+        "  - On workout days: exercise prescription with weights and reps\n"
+        "  - On rest days: may include zone 2 cardio recommendation and/or sauna suggestion\n"
         "## Nutrition Coaching\n"
         "  - Reference the macro targets and yesterday's intake from the NUTRITION section\n"
         "  - Actionable advice tied to today's training context\n"
@@ -1369,7 +1384,7 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "Do NOT rename, reorder, or omit any section.\n"
     )
 
-    return base + loading + exercise_rules + section_format + "Be direct and specific. No fluff."
+    return base + loading + exercise_rules + cardio_rules + section_format + "Be direct and specific. No fluff."
 
 
 # ---------------------------------------------------------------------------
@@ -1632,6 +1647,7 @@ def build_user_prompt(
     macro_targets: "MacroTargets | None" = None,
     nutrition_averages: dict | None = None,
     yesterday_was_training: bool | None = None,
+    cardio_recommendation: "CardioRecommendation | None" = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template.
 
@@ -1696,6 +1712,38 @@ def build_user_prompt(
                     prefix = f"[{t.stall_count}/3 toward deload] "
                 rest_context_lines.append(f"  {prefix}{t.reasoning}")
         plan_text += "\n" + "\n".join(rest_context_lines)
+
+    # --- CARDIO section (rest days only) ---
+    cardio_section = ""
+    if cardio_recommendation is not None and session_plan is not None and session_plan.is_rest_day:
+        if cardio_recommendation.should_recommend:
+            cr = cardio_recommendation
+            cardio_lines = ["\nCARDIO"]
+            cardio_lines.append("Zone 2 cardio recommended today")
+            if cr.hr_range:
+                cardio_lines.append(f"HR target: {cr.hr_range[0]}-{cr.hr_range[1]} bpm")
+            if cr.duration_minutes:
+                cardio_lines.append(f"Duration: {cr.duration_minutes} minutes")
+            cardio_lines.append(f"Available modalities (filtered for today's readiness):")
+            if cr.primary_modality:
+                cardio_lines.append(f"- Primary: {cr.primary_modality}")
+            if cr.alt_modalities:
+                cardio_lines.append(f"- Alternatives: {', '.join(cr.alt_modalities)}")
+            cardio_lines.append(f"Sessions this week: {cr.sessions_this_week}/{cr.weekly_cap} (ramp week {cr.ramp_week})")
+            cardio_lines.append(f"Readiness: {hrv_status}")
+            cardio_lines.append("")
+            cardio_lines.append("Pick the best modality for today considering readiness and recent activity.")
+            cardio_lines.append("Present as: \"Recommended: [choice] ({duration} min) -- or: [alt1], [alt2]\"")
+            if cr.sauna_suggestion:
+                cardio_lines.append("")
+                cardio_lines.append("SAUNA")
+                cardio_lines.append("Suggest a sauna session for recovery (one-line mention at end of Today's Session).")
+            cardio_section = "\n".join(cardio_lines) + "\n"
+        elif cardio_recommendation.sauna_suggestion:
+            # Skipped cardio but sauna still applies
+            cardio_lines = ["\nSAUNA"]
+            cardio_lines.append(f"No cardio today ({cardio_recommendation.skip_reason}), but suggest a sauna session for recovery.")
+            cardio_section = "\n".join(cardio_lines) + "\n"
 
     # Only include PRs on green days — on yellow/red they tempt Claude to push
     prs_section = ""
@@ -1857,7 +1905,7 @@ EXERCISE TRENDS (last 3 sessions per exercise)
 {prs_section}
 TODAY'S PLAN
 {plan_text}
-
+{cardio_section}
 Please give me today's morning brief."""
 
 
