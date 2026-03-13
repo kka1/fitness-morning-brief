@@ -171,7 +171,7 @@ Plans:
 
 </details>
 
-### 🚧 v2 Conversational + Nutrition + Cardio (In Progress)
+### v2 Conversational + Nutrition + Cardio (In Progress)
 
 **Milestone Goal:** Make the brief interactive (reply-to-adjust), nutrition-aware (daily macro coaching from Cronometer data via Fitbit), and cardio-smart (recovery-based zone 2 recommendations to improve HRV/RHR).
 
@@ -208,7 +208,12 @@ Plans:
   3. Each cardio recommendation includes 2-3 modality options from the configured list (treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster)
   4. Pipeline tracks completed cardio sessions and stops recommending after 3 sessions in a given week (ramp-up: 1/week for 2 weeks, 2/week for 2 weeks, then up to 3)
   5. On appropriate rest days, brief includes an optional sauna recommendation as a recovery tool
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 15-01-PLAN.md — Cardio config, Fitbit activity log fetcher, SQLite cardio tracking tables
+- [ ] 15-02-PLAN.md — CardioRecommendation dataclass, Karvonen zone 2 HR, compute_cardio_plan() engine
+- [ ] 15-03-PLAN.md — Prompt integration, pipeline wiring, ramp-up advancement
 
 ### Phase 16: Conversational Email Replies
 **Goal**: User can reply to their morning brief email to get an adjusted brief -- "resend" triggers a fresh data pull, free-text replies are interpreted by Claude, and the system never enters an infinite email loop
@@ -244,5 +249,5 @@ Plans:
 | 12. Operations Security & Docs | v1 | 1/1 | Complete | 2026-03-09 |
 | 13. Tech Debt Cleanup | v1 | 2/2 | Complete | 2026-03-09 |
 | 14. Nutrition Coaching | v2 | 3/3 | Complete | 2026-03-13 |
-| 15. Zone 2 Cardio & Sauna | v2 | 0/TBD | Not started | - |
+| 15. Zone 2 Cardio & Sauna | v2 | 0/3 | Not started | - |
 | 16. Conversational Email Replies | v2 | 0/TBD | Not started | - |
