@@ -75,14 +75,14 @@
 
 ### Zone 2 Cardio
 
-- [ ] **CARDIO-01**: Pipeline recommends up to 3 zone 2 cardio sessions per week on non-lifting days, gated by recovery — Phase 15
-- [ ] **CARDIO-02**: Cardio recommendations gated on readiness (green or strong yellow only) — Phase 15
-- [ ] **CARDIO-03**: Session duration scaled by readiness, capped at 45 minutes — Phase 15
-- [ ] **CARDIO-04**: Each recommendation includes 2-3 modality options (from: treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster) — Phase 15
-- [ ] **CARDIO-05**: Personalized zone 2 HR range calculated via Karvonen formula (age + resting HR) — Phase 15
-- [ ] **CARDIO-06**: Sauna recommended as optional recovery on appropriate days — Phase 15
-- [ ] **CARDIO-07**: Pipeline tracks completed cardio sessions to enforce weekly cap of 3 — Phase 15
-- [ ] **CARDIO-08**: 4-week ramp-up period (1 session/week for first 2 weeks, then 2/week for 2 weeks, then up to 3) — Phase 15
+- [x] **CARDIO-01**: Pipeline recommends up to 3 zone 2 cardio sessions per week on non-lifting days, gated by recovery — Phase 15
+- [x] **CARDIO-02**: Cardio recommendations gated on readiness (green or strong yellow only) — Phase 15
+- [x] **CARDIO-03**: Session duration scaled by readiness, capped at 45 minutes — Phase 15
+- [x] **CARDIO-04**: Each recommendation includes 2-3 modality options (from: treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster) — Phase 15
+- [x] **CARDIO-05**: Personalized zone 2 HR range calculated via Karvonen formula (age + resting HR) — Phase 15
+- [x] **CARDIO-06**: Sauna recommended as optional recovery on appropriate days — Phase 15
+- [x] **CARDIO-07**: Pipeline tracks completed cardio sessions to enforce weekly cap of 3 — Phase 15
+- [x] **CARDIO-08**: 4-week ramp-up period (1 session/week for first 2 weeks, then 2/week for 2 weeks, then up to 3) — Phase 15
 
 ### Conversational Replies
 
@@ -144,14 +144,14 @@
 | NUTR-05 | Phase 14 | Complete |
 | NUTR-06 | Phase 14 | Complete |
 | NUTR-07 | Phase 14 | Complete |
-| CARDIO-01 | Phase 15 | Pending |
-| CARDIO-02 | Phase 15 | Pending |
-| CARDIO-03 | Phase 15 | Pending |
-| CARDIO-04 | Phase 15 | Pending |
-| CARDIO-05 | Phase 15 | Pending |
-| CARDIO-06 | Phase 15 | Pending |
-| CARDIO-07 | Phase 15 | Pending |
-| CARDIO-08 | Phase 15 | Pending |
+| CARDIO-01 | Phase 15 | Complete |
+| CARDIO-02 | Phase 15 | Complete |
+| CARDIO-03 | Phase 15 | Complete |
+| CARDIO-04 | Phase 15 | Complete |
+| CARDIO-05 | Phase 15 | Complete |
+| CARDIO-06 | Phase 15 | Complete |
+| CARDIO-07 | Phase 15 | Complete |
+| CARDIO-08 | Phase 15 | Complete |
 | REPLY-01 | Phase 16 | Pending |
 | REPLY-02 | Phase 16 | Pending |
 | REPLY-03 | Phase 16 | Pending |

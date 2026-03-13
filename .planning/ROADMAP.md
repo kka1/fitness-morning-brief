@@ -176,7 +176,7 @@ Plans:
 **Milestone Goal:** Make the brief interactive (reply-to-adjust), nutrition-aware (daily macro coaching from Cronometer data via Fitbit), and cardio-smart (recovery-based zone 2 recommendations to improve HRV/RHR).
 
 - [x] **Phase 14: Nutrition Coaching** - Pull macros from Fitbit food API, display intake vs targets, Claude-driven daily macro adjustment
-- [ ] **Phase 15: Zone 2 Cardio & Sauna** - Recovery-gated cardio recommendations with HR targets, modality options, weekly tracking, and sauna
+- [x] **Phase 15: Zone 2 Cardio & Sauna** - Recovery-gated cardio recommendations with HR targets, modality options, weekly tracking, and sauna
 - [ ] **Phase 16: Conversational Email Replies** - IMAP reply detection, resend and free-text adjustment, loop prevention, launchd scheduling
 
 ## Phase Details
@@ -211,9 +211,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 15-01-PLAN.md — Cardio config, Fitbit activity log fetcher, SQLite cardio tracking tables
-- [ ] 15-02-PLAN.md — CardioRecommendation dataclass, Karvonen zone 2 HR, compute_cardio_plan() engine
-- [ ] 15-03-PLAN.md — Prompt integration, pipeline wiring, ramp-up advancement
+- [x] 15-01-PLAN.md — Cardio config, Fitbit activity log fetcher, SQLite cardio tracking tables
+- [x] 15-02-PLAN.md — CardioRecommendation dataclass, Karvonen zone 2 HR, compute_cardio_plan() engine
+- [x] 15-03-PLAN.md — Prompt integration, pipeline wiring, ramp-up advancement
 
 ### Phase 16: Conversational Email Replies
 **Goal**: User can reply to their morning brief email to get an adjusted brief -- "resend" triggers a fresh data pull, free-text replies are interpreted by Claude, and the system never enters an infinite email loop
@@ -249,5 +249,5 @@ Plans:
 | 12. Operations Security & Docs | v1 | 1/1 | Complete | 2026-03-09 |
 | 13. Tech Debt Cleanup | v1 | 2/2 | Complete | 2026-03-09 |
 | 14. Nutrition Coaching | v2 | 3/3 | Complete | 2026-03-13 |
-| 15. Zone 2 Cardio & Sauna | v2 | 0/3 | Not started | - |
+| 15. Zone 2 Cardio & Sauna | v2 | 3/3 | Complete | 2026-03-13 |
 | 16. Conversational Email Replies | v2 | 0/TBD | Not started | - |
