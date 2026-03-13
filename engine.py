@@ -641,6 +641,51 @@ def compute_nutrition_averages(
 
 
 # ---------------------------------------------------------------------------
+# 1d. Zone 2 Cardio: recommendation engine
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CardioRecommendation:
+    """Immutable cardio recommendation for today."""
+
+    should_recommend: bool
+    hr_range: tuple[int, int] | None  # (low_bpm, high_bpm) or None
+    duration_minutes: int | None
+    primary_modality: str | None
+    alt_modalities: list[str] = field(default_factory=list)
+    sessions_this_week: int = 0
+    weekly_cap: int = 0
+    ramp_week: int = 0
+    sauna_suggestion: bool = False
+    reasoning: str = ""
+    skip_reason: str = ""  # empty if should_recommend, else reason for skipping
+
+
+def compute_zone2_hr(age: int, resting_hr: int | None = None) -> tuple[int, int]:
+    """Compute zone 2 HR range via Karvonen formula.
+
+    Zone 2 = 60-70% of heart rate reserve (HRR).
+    HRR = max_hr - resting_hr
+    Target = resting_hr + (intensity * HRR)
+
+    Args:
+        age: User's age in years.
+        resting_hr: Resting heart rate in bpm. Falls back to 70 if None.
+
+    Returns:
+        Tuple of (low_bpm, high_bpm) for zone 2 range.
+    """
+    if resting_hr is None:
+        resting_hr = 70
+    max_hr = 220 - age
+    hrr = max_hr - resting_hr
+    low = round(resting_hr + config.CARDIO_CONFIG["zone2_intensity_low"] * hrr)
+    high = round(resting_hr + config.CARDIO_CONFIG["zone2_intensity_high"] * hrr)
+    return (low, high)
+
+
+# ---------------------------------------------------------------------------
 # 2. Session rotation & coaching engine
 # ---------------------------------------------------------------------------
 
