@@ -494,7 +494,7 @@ def compute_macro_targets(
         # Floor enforcement
         protein_g = max(protein_g, nc["protein_floor_g"])
         fat_g = max(fat_g, nc["fat_floor_g"])
-        carbs_g = max(carbs_g, 0)  # carbs can't go negative
+        carbs_g = max(carbs_g, 50)  # minimum 50g carbs
 
         # Recalculate calories after floor enforcement
         calories = round(protein_g * 4 + carbs_g * 4 + fat_g * 9)
@@ -525,18 +525,21 @@ def compute_macro_targets(
 
     # ------------------------------------------------------------------
     # Compensation: adjust based on yesterday's actual vs target
-    # We use today's is_training_day as an approximation for yesterday's
-    # training status since we don't have perfect knowledge of yesterday's
-    # session schedule at this point.
+    # We use blended (average of training/rest) targets for yesterday's
+    # baseline since we don't know yesterday's day type. This prevents
+    # wild swings where a normal training-day intake looks like a massive
+    # overshoot when evaluated against today's rest-day targets.
     # ------------------------------------------------------------------
     comp_rate = nc["compensation_rate"]
     adjustments: dict = {}
 
-    # Compute what yesterday's target WOULD have been
-    # (using same is_training_day as today -- approximation, see comment above)
+    # Compute yesterday's target using blended baseline (avg of training/rest)
+    # so compensation doesn't depend on today's day type
     yday_protein_target = protein_g  # same regardless of day type
-    yday_remaining = total_cal - (yday_protein_target * 4)
-    yday_carbs_target = (yday_remaining * carb_pct) / 4
+    yday_cal = ((nc["training_day_cal_per_lb"] + nc["rest_day_cal_per_lb"]) / 2.0) * weight_lbs
+    yday_remaining = yday_cal - (yday_protein_target * 4)
+    yday_carb_pct = (nc["training_day_carb_pct"] + nc["rest_day_carb_pct"]) / 2.0
+    yday_carbs_target = (yday_remaining * yday_carb_pct) / 4
     yday_fat_target = (yday_remaining - yday_carbs_target * 4) / 9
 
     # Protein compensation
@@ -583,7 +586,7 @@ def compute_macro_targets(
     # ------------------------------------------------------------------
     protein_g = max(protein_g, nc["protein_floor_g"])
     fat_g = max(fat_g, nc["fat_floor_g"])
-    carbs_g = max(carbs_g, 0)  # carbs can't go negative after compensation
+    carbs_g = max(carbs_g, 50)  # minimum 50g carbs for brain function and training quality
 
     # Recalculate calories after floors and compensation
     calories = round(protein_g * 4 + carbs_g * 4 + fat_g * 9)
