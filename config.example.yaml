@@ -16,7 +16,7 @@ goal: "body recomposition"
 claude:
   model: "claude-sonnet-4-20250514"
   temperature: 0.3
-  max_tokens: 1000
+  max_tokens: 2000
 
 # Schedule
 training_days_per_week: 3

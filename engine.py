@@ -1081,13 +1081,14 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "even if HRV is yellow. Only back off when BOTH sleep and HRV are poor.\n"
         "- A single data point is noise — always reference week-over-week trends "
         "when discussing weight, body fat, or strength progression.\n"
-        "- NUTRITION: For a recomp client at ~54kg, protein target is 120-130g/day "
-        "minimum (2.2-2.4g/kg). Training day calories should account for full workout "
-        "expenditure — do not underestimate TDEE. A training day for this client is "
-        "likely 1,800-1,900 cal, not 1,650.\n"
-        "- Always provide BOTH training-day AND rest-day calorie/protein targets. "
-        "Rest-day calories should be a specific number (e.g., 1,400 cal, 130g protein), "
-        "not vague advice like 'slight deficit'.\n"
+        "- NUTRITION: The pipeline now provides computed macro targets and yesterday's intake data. "
+        "Do NOT invent your own calorie/macro numbers. Use the NUTRITION section data exclusively.\n"
+        "- When a NUTRITION section is present in the user message, provide a brief coaching paragraph "
+        "(2-3 sentences) in a section called '## Nutrition Coaching' placed AFTER the macro data table. "
+        "Tie advice to today's training context (e.g., 'Training day -- prioritize carbs pre-workout'). "
+        "When macros are on track (within ~10%), keep it brief: 'Macros on point yesterday -- keep it up.'\n"
+        "- Style: actionable nudges with specific food suggestions (e.g., 'add a shake or 150g chicken').\n"
+        "- Do NOT duplicate nutrition advice in 'One Coaching Note' -- that section is for training insights only.\n"
     )
 
     exercise_rules = (
@@ -1139,10 +1140,10 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "RESPONSE FORMAT -- use these EXACT section headers:\n"
         "## Readiness\n"
         "## Today's Session\n"
-        "## Daily Targets\n"
-        "  - Training-day calories and macros (protein 120-130g minimum, specific cal target)\n"
-        "  - Rest-day calories and macros (specific numbers, not vague guidance)\n"
-        "  - Hydration target and step goal\n"
+        "## Nutrition Coaching\n"
+        "  - Reference the macro targets and yesterday's intake from the NUTRITION section\n"
+        "  - Actionable advice tied to today's training context\n"
+        "  - When macros are on track, brief positive acknowledgment\n"
         "## Body Recomp Pulse\n"
         "## One Coaching Note\n"
         "  - Must be UNIQUE and SPECIFIC to today's data — never generic advice like "
@@ -1409,6 +1410,10 @@ def build_user_prompt(
     session_exercises: "list[str] | None" = None,
     source_status: dict | None = None,
     session_plan: "SessionPlan | None" = None,
+    *,
+    nutrition_data: "NutritionData | None" = None,
+    macro_targets: "MacroTargets | None" = None,
+    nutrition_averages: dict | None = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template.
 
@@ -1555,6 +1560,54 @@ def build_user_prompt(
     safe_height = sanitize_prompt_text(str(p.get('height_cm', 'unknown')), max_length=10)
     safe_experience = sanitize_prompt_text(str(p.get('training_experience', 'unknown')), max_length=50)
 
+    # --- Build NUTRITION section ---
+    nutrition_section = ""
+    if macro_targets is not None:
+        nutrition_lines = ["\nNUTRITION"]
+        day_type = "Training day" if macro_targets.is_training_day else "Rest day"
+        nutrition_lines.append(f"Day type: {day_type}")
+
+        # Yesterday's intake
+        if nutrition_data is not None and nutrition_data.has_data:
+            nutrition_lines.append(
+                f"Yesterday's intake: {nutrition_data.calories} cal "
+                f"| P {nutrition_data.protein_g:.0f}g "
+                f"| C {nutrition_data.carbs_g:.0f}g "
+                f"| F {nutrition_data.fat_g:.0f}g"
+            )
+        else:
+            nutrition_lines.append("Yesterday's intake: not available (no logging data)")
+
+        # Today's targets
+        nutrition_lines.append(
+            f"Today's targets: {macro_targets.calories} cal "
+            f"| P {macro_targets.protein_g}g "
+            f"| C {macro_targets.carbs_g}g "
+            f"| F {macro_targets.fat_g}g"
+        )
+
+        # Adjustments (from compensation engine)
+        if macro_targets.has_yesterday_data and macro_targets.adjustments:
+            adj = macro_targets.adjustments
+            adj_parts = []
+            for macro_name in ("protein", "carbs", "fat"):
+                if macro_name in adj:
+                    adj_parts.append(f"{macro_name.capitalize()}: {adj[macro_name]}")
+            if adj_parts:
+                nutrition_lines.append(f"Adjustments: {', '.join(adj_parts)}")
+
+        # Weekly averages
+        if nutrition_averages is not None:
+            na = nutrition_averages
+            nutrition_lines.append(
+                f"{na['days']}-day avg: {na['avg_calories']:.0f} cal "
+                f"| P {na['avg_protein_g']:.0f}g "
+                f"| C {na['avg_carbs_g']:.0f}g "
+                f"| F {na['avg_fat_g']:.0f}g"
+            )
+
+        nutrition_section = "\n".join(nutrition_lines) + "\n"
+
     return f"""\
 Today's date: {today}
 Days since last workout: {days_str}
@@ -1570,7 +1623,7 @@ BIOMETRICS
 - Sleep stages: deep {_val(getattr(bio, 'deep_minutes', None), 'min')}, REM {_val(getattr(bio, 'rem_minutes', None), 'min')}, light {_val(getattr(bio, 'light_minutes', None), 'min')}, wake {_val(getattr(bio, 'wake_minutes', None), 'min')}
 - Weight: {weight_label} ({weight_lbs_label}), 7-day avg: {_val(avg_weight)}
 - Body fat: {fat_label}, Muscle mass: {muscle_label}
-{body_comp_trends}
+{body_comp_trends}{nutrition_section}
 LAST 3 SESSIONS
 {sessions_text}
 
