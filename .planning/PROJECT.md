@@ -29,7 +29,7 @@ Remove morning decision fatigue: wake up, open email, know exactly what to do â€
 - [ ] Reply to brief email for adjustments or re-send ("resend" = re-pull data; free text = Claude interprets and adjusts)
 - [ ] Pull macro data (carbs, fat, protein, fiber) from Fitbit API (synced from Cronometer)
 - [ ] Daily nutrition coaching: adjust macro targets based on training vs rest day and yesterday's intake
-- [ ] Recovery-based zone 2 cardio recommendations (up to 2 sessions/week on non-lifting days)
+- [ ] Recovery-based zone 2 cardio recommendations (up to 3 sessions/week on non-lifting days, gated by recovery)
 - [ ] Cardio duration scaled by readiness (capped at 45 min), 2-3 modality options per session
 - [ ] Sauna as optional recovery recommendation
 

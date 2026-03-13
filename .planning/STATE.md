@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 milestone -- conversational replies, nutrition coaching, zone 2 cardio recommendations.
+**Current focus:** v2 Phase 14 -- Nutrition Coaching (pull macros from Fitbit, daily macro targets, protein floor enforcement)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-13 -- Milestone v2 started
+Phase: 14 of 16 (Nutrition Coaching)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-03-13 -- v2 roadmap created (Phases 14-16)
 
-Progress: [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 0%
+Progress: [██████████████████████████░░░░] 87% (v1 complete, v2 0/3 phases)
 
 ## v1 Performance (archived)
 
@@ -27,27 +27,26 @@ Progress: [░░░░░░░░░░░░░░░░░░░░░░░
 ### Decisions
 
 Decisions are logged in PROJECT.md Key Decisions table.
-Key v1 decisions still relevant to v2:
+Key decisions relevant to v2:
 
-- Fitbit Web API confirmed working for Pixel Watch biometrics (HRV, RHR, sleep)
-- SMTP_SSL port 465 for email delivery (Gmail App Password)
-- Logger namespace "fitness_brief" shared across modules
-- Keychain-backed token storage via token_manager
-- Strong CSV is primary workout data source (Hevy API optional)
-- signal.alarm(180) global timeout for pipeline
+- Fitbit food API confirmed working for Cronometer macro sync (user verified)
+- IMAP polling with existing Gmail App Password for reply detection (no new OAuth)
+- Zone 2 HR via Karvonen formula (age from config + RHR from Fitbit)
+- Reply watcher as separate launchd job, not daemon
+- Adjusted briefs sent as new emails, not thread replies
+- max_tokens increase to 2000 needed before adding nutrition/cardio prompt sections
 
 ### Pending Todos
 
 - [v2]: Scope cloud deployment (cost/benefit) as alternative to local launchd
-- [v2]: Verify Fitbit API returns Cronometer nutrition data (food logging sync)
 
 ### Blockers/Concerns
 
-- Cronometer → Fitbit sync needs verification -- unclear if Fitbit API exposes macro data from third-party food loggers
-- Gmail polling for reply detection -- need to verify IMAP or Gmail API approach
+- No fiber tracking needed per user decision (carbs, fat, protein only)
+- Cronometer retroactive sync behavior unknown -- editing food entries in Cronometer may not update Fitbit retroactively
 
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Milestone v2 questioning complete, moving to research/requirements.
+Stopped at: v2 roadmap created, Phase 14 ready to plan
 Resume file: None

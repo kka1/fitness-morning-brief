@@ -65,35 +65,35 @@
 
 ### Nutrition Coaching
 
-- [ ] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API
-- [ ] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope
-- [ ] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets
-- [ ] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day
-- [ ] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching)
-- [ ] **NUTR-06**: Pipeline computes weekly rolling average for each macro
-- [ ] **NUTR-07**: System enforces 100-120g daily protein floor
+- [ ] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API — Phase 14
+- [ ] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope — Phase 14
+- [ ] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets — Phase 14
+- [ ] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day — Phase 14
+- [ ] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching) — Phase 14
+- [ ] **NUTR-06**: Pipeline computes weekly rolling average for each macro — Phase 14
+- [ ] **NUTR-07**: System enforces 100-120g daily protein floor — Phase 14
 
 ### Zone 2 Cardio
 
-- [ ] **CARDIO-01**: Pipeline recommends up to 2 zone 2 cardio sessions per week on non-lifting days
-- [ ] **CARDIO-02**: Cardio recommendations gated on readiness (green or strong yellow only)
-- [ ] **CARDIO-03**: Session duration scaled by readiness, capped at 45 minutes
-- [ ] **CARDIO-04**: Each recommendation includes 2-3 modality options (from: treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster)
-- [ ] **CARDIO-05**: Personalized zone 2 HR range calculated via Karvonen formula (age + resting HR)
-- [ ] **CARDIO-06**: Sauna recommended as optional recovery on appropriate days
-- [ ] **CARDIO-07**: Pipeline tracks completed cardio sessions to enforce weekly cap of 2
-- [ ] **CARDIO-08**: 4-week ramp-up period (1 session/week for first 4 weeks, then up to 2)
+- [ ] **CARDIO-01**: Pipeline recommends up to 3 zone 2 cardio sessions per week on non-lifting days, gated by recovery — Phase 15
+- [ ] **CARDIO-02**: Cardio recommendations gated on readiness (green or strong yellow only) — Phase 15
+- [ ] **CARDIO-03**: Session duration scaled by readiness, capped at 45 minutes — Phase 15
+- [ ] **CARDIO-04**: Each recommendation includes 2-3 modality options (from: treadmill, walking pad + weighted vest, outdoor run, elliptical, stairmaster) — Phase 15
+- [ ] **CARDIO-05**: Personalized zone 2 HR range calculated via Karvonen formula (age + resting HR) — Phase 15
+- [ ] **CARDIO-06**: Sauna recommended as optional recovery on appropriate days — Phase 15
+- [ ] **CARDIO-07**: Pipeline tracks completed cardio sessions to enforce weekly cap of 3 — Phase 15
+- [ ] **CARDIO-08**: 4-week ramp-up period (1 session/week for first 2 weeks, then 2/week for 2 weeks, then up to 3) — Phase 15
 
 ### Conversational Replies
 
-- [ ] **REPLY-01**: IMAP poller detects replies to the morning brief email
-- [ ] **REPLY-02**: Poller runs via launchd every 5 minutes, 8 AM - 12 PM daily
-- [ ] **REPLY-03**: "Resend" keyword triggers full pipeline re-run with fresh data
-- [ ] **REPLY-04**: Free-text reply interpreted by Claude and generates adjusted brief
-- [ ] **REPLY-05**: Adjusted brief sent as a new email (not thread reply)
-- [ ] **REPLY-06**: Loop prevention: system never replies to its own emails
-- [ ] **REPLY-07**: Claude sees the original brief context when interpreting adjustments
-- [ ] **REPLY-08**: Time constraint handling (e.g., "only 30 min today" adjusts workout)
+- [ ] **REPLY-01**: IMAP poller detects replies to the morning brief email — Phase 16
+- [ ] **REPLY-02**: Poller runs via launchd every 5 minutes, 8 AM - 12 PM daily — Phase 16
+- [ ] **REPLY-03**: "Resend" keyword triggers full pipeline re-run with fresh data — Phase 16
+- [ ] **REPLY-04**: Free-text reply interpreted by Claude and generates adjusted brief — Phase 16
+- [ ] **REPLY-05**: Adjusted brief sent as a new email (not thread reply) — Phase 16
+- [ ] **REPLY-06**: Loop prevention: system never replies to its own emails — Phase 16
+- [ ] **REPLY-07**: Claude sees the original brief context when interpreting adjustments — Phase 16
+- [ ] **REPLY-08**: Time constraint handling (e.g., "only 30 min today" adjusts workout) — Phase 16
 
 ## Future Requirements (v3+)
 
@@ -133,40 +133,40 @@
 | CFG-01 through CFG-03 | Phase 1 | Complete |
 | SEC-01 through SEC-15 | Phases 10-12 | Complete |
 
-### v2 (Pending — phases TBD by roadmap)
+### v2
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| NUTR-01 | TBD | Pending |
-| NUTR-02 | TBD | Pending |
-| NUTR-03 | TBD | Pending |
-| NUTR-04 | TBD | Pending |
-| NUTR-05 | TBD | Pending |
-| NUTR-06 | TBD | Pending |
-| NUTR-07 | TBD | Pending |
-| CARDIO-01 | TBD | Pending |
-| CARDIO-02 | TBD | Pending |
-| CARDIO-03 | TBD | Pending |
-| CARDIO-04 | TBD | Pending |
-| CARDIO-05 | TBD | Pending |
-| CARDIO-06 | TBD | Pending |
-| CARDIO-07 | TBD | Pending |
-| CARDIO-08 | TBD | Pending |
-| REPLY-01 | TBD | Pending |
-| REPLY-02 | TBD | Pending |
-| REPLY-03 | TBD | Pending |
-| REPLY-04 | TBD | Pending |
-| REPLY-05 | TBD | Pending |
-| REPLY-06 | TBD | Pending |
-| REPLY-07 | TBD | Pending |
-| REPLY-08 | TBD | Pending |
+| NUTR-01 | Phase 14 | Pending |
+| NUTR-02 | Phase 14 | Pending |
+| NUTR-03 | Phase 14 | Pending |
+| NUTR-04 | Phase 14 | Pending |
+| NUTR-05 | Phase 14 | Pending |
+| NUTR-06 | Phase 14 | Pending |
+| NUTR-07 | Phase 14 | Pending |
+| CARDIO-01 | Phase 15 | Pending |
+| CARDIO-02 | Phase 15 | Pending |
+| CARDIO-03 | Phase 15 | Pending |
+| CARDIO-04 | Phase 15 | Pending |
+| CARDIO-05 | Phase 15 | Pending |
+| CARDIO-06 | Phase 15 | Pending |
+| CARDIO-07 | Phase 15 | Pending |
+| CARDIO-08 | Phase 15 | Pending |
+| REPLY-01 | Phase 16 | Pending |
+| REPLY-02 | Phase 16 | Pending |
+| REPLY-03 | Phase 16 | Pending |
+| REPLY-04 | Phase 16 | Pending |
+| REPLY-05 | Phase 16 | Pending |
+| REPLY-06 | Phase 16 | Pending |
+| REPLY-07 | Phase 16 | Pending |
+| REPLY-08 | Phase 16 | Pending |
 
 **Coverage:**
 - v1 requirements: 49 total (all complete)
 - v2 requirements: 23 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 23
+- Mapped to phases: 23/23
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-13 — v2 requirements added (nutrition coaching, zone 2 cardio, conversational replies)*
+*Last updated: 2026-03-13 -- v2 roadmap created (all 23 requirements mapped to Phases 14-16)*
