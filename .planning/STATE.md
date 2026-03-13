@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 14 -- Nutrition Coaching (pull macros from Fitbit, daily macro targets, protein floor enforcement)
+**Current focus:** v2 Phase 14 complete -- ready for Phase 15 (Cardio + Sauna)
 
 ## Current Position
 
 Phase: 14 of 16 (Nutrition Coaching)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-03-13 -- Completed 14-02-PLAN.md (macro targets engine)
+Plan: 3 of 3 in current phase
+Status: Phase complete
+Last activity: 2026-03-13 -- Completed 14-03-PLAN.md (prompt integration and email nutrition card)
 
-Progress: [███████████████████████████░░░] 89% (v1 complete, v2 phase 14: 2/3 plans)
+Progress: [████████████████████████████░░] 93% (v1 complete, v2 phase 14: 3/3 plans)
 
 ## v1 Performance (archived)
 
@@ -34,9 +34,11 @@ Key decisions relevant to v2:
 - Zone 2 HR via Karvonen formula (age from config + RHR from Fitbit)
 - Reply watcher as separate launchd job, not daemon
 - Adjusted briefs sent as new emails, not thread replies
-- max_tokens increase to 2000 needed before adding nutrition/cardio prompt sections
-- Yesterday's training status approximated using today's is_training_day for compensation calc
-- Carbs floor at 0g prevents negative values after heavy compensation
+- max_tokens increased to 2000 for nutrition/cardio prompt sections
+- Yesterday's training status now uses actual day type from workout DB (not approximated)
+- Compensation rate lowered from 0.5 to 0.3 for gentler macro adjustments
+- Carbs floor raised to 50g to prevent dangerously low targets
+- Nutrition card layout: today's targets first (prominent), yesterday's recap below (context)
 
 ### Pending Todos
 
@@ -50,5 +52,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Completed 14-02-PLAN.md (macro targets engine)
+Stopped at: Completed 14-03-PLAN.md (prompt integration and email nutrition card) -- Phase 14 complete
 Resume file: None
