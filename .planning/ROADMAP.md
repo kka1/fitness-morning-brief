@@ -175,7 +175,7 @@ Plans:
 
 **Milestone Goal:** Make the brief interactive (reply-to-adjust), nutrition-aware (daily macro coaching from Cronometer data via Fitbit), and cardio-smart (recovery-based zone 2 recommendations to improve HRV/RHR).
 
-- [ ] **Phase 14: Nutrition Coaching** - Pull macros from Fitbit food API, display intake vs targets, Claude-driven daily macro adjustment
+- [x] **Phase 14: Nutrition Coaching** - Pull macros from Fitbit food API, display intake vs targets, Claude-driven daily macro adjustment
 - [ ] **Phase 15: Zone 2 Cardio & Sauna** - Recovery-gated cardio recommendations with HR targets, modality options, weekly tracking, and sauna
 - [ ] **Phase 16: Conversational Email Replies** - IMAP reply detection, resend and free-text adjustment, loop prevention, launchd scheduling
 
@@ -194,9 +194,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 14-01-PLAN.md — Fitbit nutrition scope, NutritionData dataclass, fetch_nutrition(), config, SQLite storage
-- [ ] 14-02-PLAN.md — MacroTargets engine: carb cycling, compensation, protein/fat floors, weekly averages
-- [ ] 14-03-PLAN.md — Prompt integration, email nutrition card with progress bars, pipeline wiring
+- [x] 14-01-PLAN.md — Fitbit nutrition scope, NutritionData dataclass, fetch_nutrition(), config, SQLite storage
+- [x] 14-02-PLAN.md — MacroTargets engine: carb cycling, compensation, protein/fat floors, weekly averages
+- [x] 14-03-PLAN.md — Prompt integration, email nutrition card with progress bars, pipeline wiring
 
 ### Phase 15: Zone 2 Cardio & Sauna
 **Goal**: User receives recovery-gated zone 2 cardio recommendations on non-lifting days with a concrete heart rate target, duration scaled to readiness, multiple modality options, and optional sauna suggestion
@@ -243,6 +243,6 @@ Plans:
 | 11. Credential & Token Security | v1 | 3/3 | Complete | 2026-03-09 |
 | 12. Operations Security & Docs | v1 | 1/1 | Complete | 2026-03-09 |
 | 13. Tech Debt Cleanup | v1 | 2/2 | Complete | 2026-03-09 |
-| 14. Nutrition Coaching | v2 | 0/3 | Not started | - |
+| 14. Nutrition Coaching | v2 | 3/3 | Complete | 2026-03-13 |
 | 15. Zone 2 Cardio & Sauna | v2 | 0/TBD | Not started | - |
 | 16. Conversational Email Replies | v2 | 0/TBD | Not started | - |

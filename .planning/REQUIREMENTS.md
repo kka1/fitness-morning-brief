@@ -65,13 +65,13 @@
 
 ### Nutrition Coaching
 
-- [ ] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API — Phase 14
-- [ ] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope — Phase 14
-- [ ] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets — Phase 14
-- [ ] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day — Phase 14
-- [ ] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching) — Phase 14
-- [ ] **NUTR-06**: Pipeline computes weekly rolling average for each macro — Phase 14
-- [ ] **NUTR-07**: System enforces 100-120g daily protein floor — Phase 14
+- [x] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API — Phase 14
+- [x] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope — Phase 14
+- [x] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets — Phase 14
+- [x] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day — Phase 14
+- [x] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching) — Phase 14
+- [x] **NUTR-06**: Pipeline computes weekly rolling average for each macro — Phase 14
+- [x] **NUTR-07**: System enforces 100-120g daily protein floor — Phase 14
 
 ### Zone 2 Cardio
 
@@ -137,13 +137,13 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| NUTR-01 | Phase 14 | Pending |
-| NUTR-02 | Phase 14 | Pending |
-| NUTR-03 | Phase 14 | Pending |
-| NUTR-04 | Phase 14 | Pending |
-| NUTR-05 | Phase 14 | Pending |
-| NUTR-06 | Phase 14 | Pending |
-| NUTR-07 | Phase 14 | Pending |
+| NUTR-01 | Phase 14 | Complete |
+| NUTR-02 | Phase 14 | Complete |
+| NUTR-03 | Phase 14 | Complete |
+| NUTR-04 | Phase 14 | Complete |
+| NUTR-05 | Phase 14 | Complete |
+| NUTR-06 | Phase 14 | Complete |
+| NUTR-07 | Phase 14 | Complete |
 | CARDIO-01 | Phase 15 | Pending |
 | CARDIO-02 | Phase 15 | Pending |
 | CARDIO-03 | Phase 15 | Pending |
