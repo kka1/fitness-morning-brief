@@ -1425,6 +1425,7 @@ def build_user_prompt(
     nutrition_data: "NutritionData | None" = None,
     macro_targets: "MacroTargets | None" = None,
     nutrition_averages: dict | None = None,
+    yesterday_was_training: bool | None = None,
 ) -> str:
     """Assemble the dynamic user message per CLAUDE.md template.
 
@@ -1576,12 +1577,19 @@ def build_user_prompt(
     if macro_targets is not None:
         nutrition_lines = ["\nNUTRITION"]
         day_type = "Training day" if macro_targets.is_training_day else "Rest day"
-        nutrition_lines.append(f"Day type: {day_type}")
+        nutrition_lines.append(f"Today: {day_type}")
 
-        # Yesterday's intake
+        # Yesterday's intake with day type context
         if nutrition_data is not None and nutrition_data.has_data:
+            if yesterday_was_training is True:
+                yday_label = "training day"
+            elif yesterday_was_training is False:
+                yday_label = "rest day"
+            else:
+                yday_label = "unknown"
             nutrition_lines.append(
-                f"Yesterday's intake: {nutrition_data.calories} cal "
+                f"Yesterday ({nutrition_data.date}, {yday_label}): "
+                f"{nutrition_data.calories} cal "
                 f"| P {nutrition_data.protein_g:.0f}g "
                 f"| C {nutrition_data.carbs_g:.0f}g "
                 f"| F {nutrition_data.fat_g:.0f}g"

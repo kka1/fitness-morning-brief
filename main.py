@@ -542,6 +542,7 @@ def main() -> None:
                     nutrition_data=nutrition_data,
                     macro_targets=macro_targets,
                     nutrition_averages=nutrition_averages,
+                    yesterday_was_training=yesterday_was_training,
                 )
 
             # --- Step 7: Generate brief ---
