@@ -77,6 +77,19 @@ def log_step(logger: logging.Logger, step_name: str):
         raise
 
 
+def _get_ramp_cap(ramp_week: int) -> int:
+    """Look up the weekly cardio session cap for a given ramp week.
+
+    If ramp_week exceeds all entries in the ramp schedule, returns post_ramp_max_cap.
+    """
+    import config as _cfg
+    cc = _cfg.CARDIO_CONFIG
+    for entry in cc["ramp_schedule"]:
+        if ramp_week in entry["weeks"]:
+            return entry["cap"]
+    return cc["post_ramp_max_cap"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fitness Morning Brief pipeline")
     parser.add_argument(
@@ -131,18 +144,23 @@ def main() -> None:
             NutritionData,
             SourceStatus,
             _classify_error,
+            fetch_activity_log,
             fetch_all_biometrics,
             fetch_nutrition,
+            get_fitbit_client,
             fetch_withings_body_composition,
             fetch_withings_history,
             retry_fetch,
         )
         from engine import (
+            CardioRecommendation,
             MacroTargets,
             analyze_body_composition,
+            compute_cardio_plan,
             compute_macro_targets,
             compute_nutrition_averages,
             compute_readiness,
+            compute_zone2_hr,
             determine_today_plan,
             format_exercise_trends,
             format_session_history,
@@ -255,7 +273,6 @@ def main() -> None:
             nutrition_data = None
             with log_step(logger, "Fetch nutrition"):
                 try:
-                    from data_fetchers import get_fitbit_client
                     fitbit_client = get_fitbit_client()
                     nutrition_data = fetch_nutrition(fitbit_client, yesterday)
                     if nutrition_data.has_data:
@@ -454,6 +471,83 @@ def main() -> None:
                             nutrition_averages["avg_protein_g"],
                         )
 
+            # --- Step 5c: Compute cardio plan ---
+            current_step = "fetch cardio activities"
+            cardio_recommendation = None
+            with log_step(logger, "Fetch cardio activities and compute plan"):
+                try:
+                    fitbit_client = get_fitbit_client()
+                    week_start = today - timedelta(days=today.weekday())  # Monday
+                    activities = fetch_activity_log(fitbit_client, week_start)
+
+                    store = WorkoutStore()
+                    for act in activities:
+                        # Extract date from start_time (ISO format) and convert duration_ms to minutes
+                        act_date = act.get("start_time", "")[:10] or str(today)
+                        dur_min = act.get("duration_ms", 0) // 60000 if act.get("duration_ms") else None
+                        store.store_cardio_session(
+                            date_str=act_date,
+                            activity_name=act["activity_name"],
+                            duration_minutes=dur_min,
+                            average_hr=act.get("average_hr"),
+                        )
+
+                    sessions_count, _ = store.get_cardio_sessions_this_week(today)
+                    ramp_state = store.get_ramp_state()
+                    ramp_week = ramp_state["ramp_week"] if ramp_state else 1
+                    ramp_start = ramp_state["ramp_week_start_date"] if ramp_state else str(week_start)
+
+                    # Initialize ramp state if first run
+                    if ramp_state is None:
+                        store.update_ramp_state(1, str(week_start))
+                        ramp_start = str(week_start)
+
+                    # Ramp-up week advancement at Monday boundary (completion-gated)
+                    if ramp_state and str(week_start) != ramp_state["ramp_week_start_date"]:
+                        last_week_start = week_start - timedelta(days=7)
+                        last_week_count, _ = store.get_cardio_sessions_this_week(
+                            last_week_start + timedelta(days=6)
+                        )
+                        last_ramp_week = ramp_state["ramp_week"]
+                        last_cap = _get_ramp_cap(last_ramp_week)
+                        if last_week_count >= last_cap:
+                            new_ramp_week = last_ramp_week + 1
+                            logger.info("Ramp-up: advancing to week %d", new_ramp_week)
+                        else:
+                            new_ramp_week = last_ramp_week
+                            logger.info("Ramp-up: holding at week %d (met %d/%d)", new_ramp_week, last_week_count, last_cap)
+                        store.update_ramp_state(new_ramp_week, str(week_start))
+                        ramp_week = new_ramp_week
+
+                    readiness_dist = store.get_readiness_distribution(days=7)
+                    store.close()
+
+                    cardio_recommendation = compute_cardio_plan(
+                        is_rest_day=session_plan.is_rest_day,
+                        readiness_status=readiness.status.value,
+                        resting_hr=bio.resting_hr,
+                        sessions_this_week=sessions_count,
+                        ramp_week=ramp_week,
+                        ramp_week_start_date=ramp_start,
+                        readiness_distribution=readiness_dist,
+                    )
+                    if cardio_recommendation.should_recommend:
+                        logger.info(
+                            "Cardio: %s %dmin, HR %d-%d bpm, sessions %d/%d (ramp week %d)",
+                            cardio_recommendation.primary_modality,
+                            cardio_recommendation.duration_minutes,
+                            cardio_recommendation.hr_range[0],
+                            cardio_recommendation.hr_range[1],
+                            cardio_recommendation.sessions_this_week,
+                            cardio_recommendation.weekly_cap,
+                            cardio_recommendation.ramp_week,
+                        )
+                    else:
+                        logger.info("Cardio: skipped (%s)", cardio_recommendation.skip_reason or "n/a")
+                except Exception as e:
+                    logger.warning("Cardio plan error (non-fatal): %s", e)
+                    cardio_recommendation = None
+
             # Check max_tokens warning
             if config.CLAUDE_MAX_TOKENS < 1500:
                 logger.warning(
@@ -543,6 +637,7 @@ def main() -> None:
                     macro_targets=macro_targets,
                     nutrition_averages=nutrition_averages,
                     yesterday_was_training=yesterday_was_training,
+                    cardio_recommendation=cardio_recommendation,
                 )
 
             # --- Step 7: Generate brief ---
