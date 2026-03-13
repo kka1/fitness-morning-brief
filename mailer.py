@@ -427,7 +427,7 @@ def _build_nutrition_card(
     nutrition_averages: dict | None = None,
     nutrition_coaching_text: str = "",
 ) -> str:
-    """Build the nutrition card with progress bars and macro table.
+    """Build the nutrition card: today's targets (prominent) + yesterday's recap (context).
 
     Returns empty string when macro_targets is None.
     When nutrition_data has no data, shows targets only (silent skip).
@@ -454,18 +454,75 @@ def _build_nutrition_card(
         f'letter-spacing:0.5px;text-transform:uppercase;">{day_type}</td></tr></table>'
     )
 
+    # ------------------------------------------------------------------
+    # TODAY'S TARGETS — the actionable part (always shown, prominent)
+    # ------------------------------------------------------------------
+    parts.append(
+        f'<p style="margin:0 0 4px 0;font-family:{FONT_STACK};font-size:11px;'
+        f'color:{ON_SURFACE_VARIANT};font-weight:600;text-transform:uppercase;'
+        f'letter-spacing:0.5px;">Today\'s Targets</p>'
+    )
+    parts.append(
+        f'<p style="margin:0 0 4px 0;font-family:{FONT_STACK};font-size:18px;'
+        f'color:{ON_SURFACE};font-weight:700;">'
+        f'{macro_targets.calories} cal</p>'
+    )
+    # Macro targets as a 3-column table
+    parts.append(
+        f'<table cellpadding="0" cellspacing="0" border="0" width="100%" '
+        f'style="margin-bottom:4px;">'
+        f'<tr>'
+        f'<td style="font-family:{FONT_STACK};font-size:14px;color:{PROTEIN_COLOR};'
+        f'font-weight:600;padding:4px 0;">'
+        f'P {macro_targets.protein_g}g</td>'
+        f'<td style="font-family:{FONT_STACK};font-size:14px;color:{CARBS_COLOR};'
+        f'font-weight:600;padding:4px 0;">'
+        f'C {macro_targets.carbs_g}g</td>'
+        f'<td style="font-family:{FONT_STACK};font-size:14px;color:{FAT_COLOR};'
+        f'font-weight:600;padding:4px 0;">'
+        f'F {macro_targets.fat_g}g</td>'
+        f'</tr></table>'
+    )
+
+    # Adjustments note (why targets differ from baseline)
+    if macro_targets.has_yesterday_data and macro_targets.adjustments:
+        adj = macro_targets.adjustments
+        adj_parts = []
+        for macro_name in ("protein", "carbs", "fat"):
+            val = adj.get(macro_name, "")
+            if val and val != "+0g (on target)" and val != "+0g (no data)":
+                adj_parts.append(f"{macro_name.capitalize()}: {val}")
+        if adj_parts:
+            parts.append(
+                f'<p style="margin:0 0 8px 0;font-family:{FONT_STACK};font-size:11px;'
+                f'color:{ON_SURFACE_VARIANT};font-style:italic;">'
+                f'Adjusted: {", ".join(adj_parts)}</p>'
+            )
+
+    # ------------------------------------------------------------------
+    # YESTERDAY'S RECAP — context, smaller (only when data available)
+    # ------------------------------------------------------------------
     has_intake = nutrition_data is not None and nutrition_data.has_data
 
     if has_intake:
-        # Calories summary
-        cal_pct = round((nutrition_data.calories / macro_targets.calories) * 100) if macro_targets.calories > 0 else 0
         parts.append(
-            f'<p style="margin:4px 0 8px 0;font-family:{FONT_STACK};font-size:14px;'
-            f'color:{ON_SURFACE};font-weight:600;">'
-            f'Calories: {nutrition_data.calories} / {macro_targets.calories} ({cal_pct}%)</p>'
+            f'<div style="margin:8px 0 0 0;padding:8px 0 0 0;'
+            f'border-top:1px solid {OUTLINE};">'
+            f'<p style="margin:0 0 4px 0;font-family:{FONT_STACK};font-size:11px;'
+            f'color:{ON_SURFACE_VARIANT};font-weight:600;text-transform:uppercase;'
+            f'letter-spacing:0.5px;">Yesterday ({nutrition_data.date.strftime("%-m/%-d")})</p>'
+            f'</div>'
+        )
+        parts.append(
+            f'<p style="margin:0 0 4px 0;font-family:{FONT_STACK};font-size:13px;'
+            f'color:{ON_SURFACE};">'
+            f'{nutrition_data.calories} cal &mdash; '
+            f'P {nutrition_data.protein_g:.0f}g &middot; '
+            f'C {nutrition_data.carbs_g:.0f}g &middot; '
+            f'F {nutrition_data.fat_g:.0f}g</p>'
         )
 
-        # Progress bars for P/C/F
+        # Compact progress bars showing how yesterday compared to today's targets
         parts.append(_macro_progress_bar(
             nutrition_data.protein_g, macro_targets.protein_g, PROTEIN_COLOR, "Protein"
         ))
@@ -475,44 +532,6 @@ def _build_nutrition_card(
         parts.append(_macro_progress_bar(
             nutrition_data.fat_g, macro_targets.fat_g, FAT_COLOR, "Fat"
         ))
-
-        # Adjustments note
-        if macro_targets.has_yesterday_data and macro_targets.adjustments:
-            adj = macro_targets.adjustments
-            adj_parts = []
-            for macro_name in ("protein", "carbs", "fat"):
-                val = adj.get(macro_name, "")
-                if val and val != "+0g (on target)" and val != "+0g (no data)":
-                    adj_parts.append(f"{macro_name.capitalize()}: {val}")
-            if adj_parts:
-                parts.append(
-                    f'<p style="margin:8px 0 0 0;font-family:{FONT_STACK};font-size:11px;'
-                    f'color:{ON_SURFACE_VARIANT};font-style:italic;">'
-                    f'Adjustments: {", ".join(adj_parts)}</p>'
-                )
-    else:
-        # No yesterday data: show targets only
-        parts.append(
-            f'<p style="margin:4px 0 8px 0;font-family:{FONT_STACK};font-size:14px;'
-            f'color:{ON_SURFACE};font-weight:600;">'
-            f'Today\'s Targets: {macro_targets.calories} cal</p>'
-        )
-        parts.append(
-            f'<table cellpadding="0" cellspacing="0" border="0" width="100%">'
-            f'<tr>'
-            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
-            f'Protein: {macro_targets.protein_g}g</td>'
-            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
-            f'Carbs: {macro_targets.carbs_g}g</td>'
-            f'<td style="font-family:{FONT_STACK};font-size:13px;color:{ON_SURFACE};">'
-            f'Fat: {macro_targets.fat_g}g</td>'
-            f'</tr></table>'
-        )
-        parts.append(
-            f'<p style="margin:8px 0 0 0;font-family:{FONT_STACK};font-size:11px;'
-            f'color:{ON_SURFACE_VARIANT};font-style:italic;">'
-            f'No intake data from yesterday -- showing targets only.</p>'
-        )
 
     # Weekly averages
     if nutrition_averages is not None:
