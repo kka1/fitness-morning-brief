@@ -685,6 +685,167 @@ def compute_zone2_hr(age: int, resting_hr: int | None = None) -> tuple[int, int]
     return (low, high)
 
 
+def compute_cardio_plan(
+    is_rest_day: bool,
+    readiness_status: str,
+    resting_hr: int | None,
+    sessions_this_week: int,
+    ramp_week: int,
+    ramp_week_start_date: str | None,
+    readiness_distribution: dict | None = None,
+) -> CardioRecommendation:
+    """Compute today's cardio recommendation based on readiness, ramp state, and caps.
+
+    Decision flow:
+    1. Sauna: suggested on any rest day regardless of readiness.
+    2. Skip checks: training day -> skip, red readiness -> skip.
+    3. Weekly cap: look up from ramp schedule or post-ramp logic.
+    4. HR range: Karvonen formula via compute_zone2_hr().
+    5. Duration: 45 min green, 30 min yellow.
+    6. Modality: filter high-intensity on yellow readiness.
+
+    Args:
+        is_rest_day: Whether today is a rest day (not a training day).
+        readiness_status: Traffic-light status ("green", "yellow", "red").
+        resting_hr: Resting heart rate in bpm (None falls back to 70).
+        sessions_this_week: Number of cardio sessions already completed this week.
+        ramp_week: Current ramp-up week number (1-indexed).
+        ramp_week_start_date: ISO date string for current ramp week start (for tracking).
+        readiness_distribution: Dict with green_count, yellow_count, red_count
+            from last 7 days. Used for post-ramp cap determination.
+
+    Returns:
+        CardioRecommendation with all fields populated.
+    """
+    cc = config.CARDIO_CONFIG
+    age = config.USER_PROFILE.get("age", 30)
+
+    # 1. Sauna: always on rest days
+    sauna_suggestion = is_rest_day
+
+    # 2. Skip: training day
+    if not is_rest_day:
+        return CardioRecommendation(
+            should_recommend=False,
+            hr_range=None,
+            duration_minutes=None,
+            primary_modality=None,
+            sessions_this_week=sessions_this_week,
+            weekly_cap=0,
+            ramp_week=ramp_week,
+            sauna_suggestion=False,
+            reasoning="Training day -- cardio not recommended",
+            skip_reason="Training day -- cardio not recommended",
+        )
+
+    # 2b. Skip: red readiness
+    if readiness_status == "red":
+        return CardioRecommendation(
+            should_recommend=False,
+            hr_range=None,
+            duration_minutes=None,
+            primary_modality=None,
+            sessions_this_week=sessions_this_week,
+            weekly_cap=0,
+            ramp_week=ramp_week,
+            sauna_suggestion=sauna_suggestion,
+            reasoning="Red readiness -- rest and recover. Sauna still OK.",
+            skip_reason="Red readiness -- rest and recover",
+        )
+
+    # 3. Determine weekly cap from ramp schedule
+    weekly_cap = None
+    for entry in cc["ramp_schedule"]:
+        if ramp_week in entry["weeks"]:
+            weekly_cap = entry["cap"]
+            break
+
+    # Post-ramp: use readiness distribution
+    if weekly_cap is None:
+        if readiness_distribution is not None:
+            total = (
+                readiness_distribution.get("green_count", 0)
+                + readiness_distribution.get("yellow_count", 0)
+                + readiness_distribution.get("red_count", 0)
+            )
+            green_ratio = (
+                readiness_distribution.get("green_count", 0) / total
+                if total > 0
+                else 0
+            )
+            if green_ratio >= cc["post_ramp_cap_green_threshold"]:
+                weekly_cap = cc["post_ramp_max_cap"]  # 3
+            else:
+                weekly_cap = 2
+        else:
+            weekly_cap = 2  # conservative default
+
+    # 3b. Skip: cap reached
+    if sessions_this_week >= weekly_cap:
+        return CardioRecommendation(
+            should_recommend=False,
+            hr_range=None,
+            duration_minutes=None,
+            primary_modality=None,
+            sessions_this_week=sessions_this_week,
+            weekly_cap=weekly_cap,
+            ramp_week=ramp_week,
+            sauna_suggestion=sauna_suggestion,
+            reasoning=f"Weekly cap reached ({sessions_this_week}/{weekly_cap}). Rest or sauna today.",
+            skip_reason=f"Weekly cap reached ({sessions_this_week}/{weekly_cap})",
+        )
+
+    # 4. HR range via Karvonen
+    hr_range = compute_zone2_hr(age, resting_hr)
+
+    # 5. Duration scaling
+    if readiness_status == "green":
+        duration_minutes = cc["max_duration_minutes"]  # 45
+    else:
+        duration_minutes = 30  # yellow
+
+    # 6. Modality selection
+    all_modalities = cc["modalities"]
+    if readiness_status == "yellow":
+        filtered = [m for m in all_modalities if m["intensity"] != "high"]
+    else:
+        filtered = list(all_modalities)
+
+    if not filtered:
+        filtered = list(all_modalities)  # fallback if all are high
+
+    # Pick primary: prefer moderate intensity first
+    moderate = [m for m in filtered if m["intensity"] == "moderate"]
+    primary = moderate[0] if moderate else filtered[0]
+    primary_modality = primary["name"]
+
+    # Alt modalities: up to 2 others
+    alt_modalities = [
+        m["name"] for m in filtered if m["name"] != primary_modality
+    ][:2]
+
+    # Build reasoning
+    reasoning = (
+        f"Zone 2 cardio recommended: {duration_minutes} min at {hr_range[0]}-{hr_range[1]} bpm. "
+        f"Week {ramp_week}, session {sessions_this_week + 1}/{weekly_cap}. "
+        f"Readiness: {readiness_status}."
+    )
+
+    return CardioRecommendation(
+        should_recommend=True,
+        hr_range=hr_range,
+        duration_minutes=duration_minutes,
+        primary_modality=primary_modality,
+        alt_modalities=alt_modalities,
+        sessions_this_week=sessions_this_week,
+        weekly_cap=weekly_cap,
+        ramp_week=ramp_week,
+        sauna_suggestion=sauna_suggestion,
+        reasoning=reasoning,
+        skip_reason="",
+    )
+
+
 # ---------------------------------------------------------------------------
 # 2. Session rotation & coaching engine
 # ---------------------------------------------------------------------------
