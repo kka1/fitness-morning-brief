@@ -158,6 +158,31 @@ NUTRITION_CONFIG: dict = {
     "rest_day_carb_pct": _nutrition.get("rest_day_carb_pct", 0.30),
 }
 
+# Zone 2 Cardio (Phase 15)
+_cardio = _program.get("cardio", {})
+CARDIO_CONFIG: dict = {
+    "modalities": _cardio.get("modalities", [
+        {"name": "Treadmill", "intensity": "moderate"},
+        {"name": "Walking pad + weighted vest", "intensity": "low"},
+        {"name": "Outdoor run", "intensity": "high"},
+        {"name": "Elliptical", "intensity": "moderate"},
+        {"name": "Stairmaster", "intensity": "high"},
+    ]),
+    "max_duration_minutes": _cardio.get("max_duration_minutes", 45),
+    "zone2_intensity_low": _cardio.get("zone2_intensity_low", 0.60),
+    "zone2_intensity_high": _cardio.get("zone2_intensity_high", 0.70),
+    "ramp_schedule": _cardio.get("ramp_schedule", [
+        {"weeks": [1, 2], "cap": 1},
+        {"weeks": [3, 4], "cap": 2},
+    ]),
+    "post_ramp_cap_green_threshold": _cardio.get("post_ramp_cap_green_threshold", 0.6),
+    "post_ramp_max_cap": _cardio.get("post_ramp_max_cap", 3),
+    "cardio_activity_names": _cardio.get("cardio_activity_names", [
+        "walk", "treadmill", "run", "outdoor run", "elliptical",
+        "stair stepper", "cycling", "bike",
+    ]),
+}
+
 # Claude API configuration (optional in config.yaml — sensible defaults)
 _claude = _program.get("claude", {})
 CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")

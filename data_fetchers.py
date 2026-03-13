@@ -973,6 +973,85 @@ def fetch_nutrition(
 
 
 # ---------------------------------------------------------------------------
+# Cardio activity log fetch (Phase 15)
+# ---------------------------------------------------------------------------
+
+def fetch_activity_log(
+    client: fitbit.Fitbit,
+    start_date: date,
+) -> list[dict]:
+    """Fetch cardio activities from Fitbit Activity Log API.
+
+    Queries the activity log for entries after start_date, filters to cardio
+    activities using case-insensitive substring matching against configured
+    cardio_activity_names.
+
+    Args:
+        client: Authenticated Fitbit client.
+        start_date: Fetch activities after this date.
+
+    Returns:
+        List of dicts with keys: activity_name, duration_ms, start_time, average_hr.
+        Returns empty list on any error (graceful degradation).
+    """
+    try:
+        date_str = start_date.strftime("%Y-%m-%dT00:00:00")
+        url = (
+            f"https://api.fitbit.com/1/user/-/activities/list.json"
+            f"?afterDate={date_str}&sort=asc&limit=20&offset=0"
+        )
+        resp = client.make_request(url)
+
+        # SEC-05: Validate response shape
+        if not isinstance(resp, dict):
+            logger.warning(
+                "Fitbit activity log: unexpected response shape: expected dict, got %s",
+                type(resp),
+            )
+            return []
+
+        activities = resp.get("activities")
+        if not isinstance(activities, list):
+            logger.warning(
+                "Fitbit activity log: unexpected response shape: 'activities' is %s, expected list",
+                type(activities),
+            )
+            return []
+
+        # Filter to cardio activities using case-insensitive substring matching
+        cardio_names = [n.lower() for n in config.CARDIO_CONFIG["cardio_activity_names"]]
+        cardio_activities: list[dict] = []
+
+        for activity in activities:
+            if not isinstance(activity, dict):
+                continue
+            activity_name = activity.get("activityName", "")
+            name_lower = activity_name.lower()
+
+            # Check if any configured cardio name is a substring of this activity name
+            if any(cn in name_lower for cn in cardio_names):
+                entry = {
+                    "activity_name": activity_name,
+                    "duration_ms": activity.get("duration", 0),
+                    "start_time": activity.get("startTime", ""),
+                    "average_hr": activity.get("averageHeartRate"),
+                }
+                cardio_activities.append(entry)
+                logger.info(
+                    "Cardio activity detected: %s (%d min, HR=%s)",
+                    activity_name,
+                    entry["duration_ms"] // 60000,
+                    entry["average_hr"],
+                )
+
+        return cardio_activities
+
+    except Exception as e:
+        logger.warning("Activity log fetch error: %s", e)
+        return []
+
+
+# ---------------------------------------------------------------------------
 # Unified biometric fetch
 # ---------------------------------------------------------------------------
 
