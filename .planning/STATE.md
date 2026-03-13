@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 15 in progress -- Cardio recommendation engine complete, prompt integration next
+**Current focus:** v2 Phase 15 complete -- Zone 2 cardio & sauna fully integrated. Phase 16 (Conversational Replies) next.
 
 ## Current Position
 
 Phase: 15 of 16 (Zone 2 Cardio & Sauna)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-03-13 -- Completed 15-02-PLAN.md (cardio recommendation engine)
+Plan: 3 of 3 in current phase
+Status: Phase complete
+Last activity: 2026-03-13 -- Completed 15-03-PLAN.md (prompt integration and pipeline wiring)
 
-Progress: [█████████████████████████████░] 96% (v1 complete, v2 phase 15: 2/3 plans)
+Progress: [██████████████████████████████] 98% (v1 complete, v2 phase 15 complete, phase 16 remaining)
 
 ## v1 Performance (archived)
 
@@ -45,6 +45,8 @@ Key decisions relevant to v2:
 - Yellow readiness: 30 min duration, no high-intensity modalities (15-02)
 - Post-ramp cap: 3 if >=60% green days, else 2 (15-02)
 - Resting HR falls back to 70 bpm when unavailable (15-02)
+- Activity date extracted from Fitbit startTime ISO string, duration_ms -> minutes (15-03)
+- Cardio pipeline is non-fatal: errors logged and skipped (15-03)
 
 ### Pending Todos
 
@@ -58,5 +60,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Completed 15-02-PLAN.md (cardio recommendation engine)
+Stopped at: Completed 15-03-PLAN.md (prompt integration and pipeline wiring) -- Phase 15 complete
 Resume file: None
