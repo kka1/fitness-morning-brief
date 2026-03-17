@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 15 complete -- Zone 2 cardio & sauna fully integrated. Phase 16 (Conversational Replies) next.
+**Current focus:** v2 Phase 15 complete -- Zone 2 cardio & sauna fully integrated. Nutrition removed from pipeline (quick-001). Phase 16 (Conversational Replies) next.
 
 ## Current Position
 
 Phase: 15 of 16 (Zone 2 Cardio & Sauna)
 Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-03-13 -- Completed 15-03-PLAN.md (prompt integration and pipeline wiring)
+Last activity: 2026-03-17 -- Completed quick-001 (remove nutrition from emails, send time to 10 AM CST)
 
 Progress: [██████████████████████████████] 98% (v1 complete, v2 phase 15 complete, phase 16 remaining)
 
@@ -34,7 +34,9 @@ Key decisions relevant to v2:
 - Zone 2 HR via Karvonen formula (age from config + RHR from Fitbit)
 - Reply watcher as separate launchd job, not daemon
 - Adjusted briefs sent as new emails, not thread replies
-- max_tokens increased to 2000 for nutrition/cardio prompt sections
+- max_tokens increased to 2000 for cardio prompt sections
+- Nutrition/macro coaching removed from pipeline, prompts, and email (quick-001)
+- Send time changed to 10 AM CST (was 7 AM) (quick-001)
 - Yesterday's training status now uses actual day type from workout DB (not approximated)
 - Compensation rate lowered from 0.5 to 0.3 for gentler macro adjustments
 - Carbs floor raised to 50g to prevent dangerously low targets
@@ -59,6 +61,6 @@ Key decisions relevant to v2:
 
 ## Session Continuity
 
-Last session: 2026-03-13
-Stopped at: Completed 15-03-PLAN.md (prompt integration and pipeline wiring) -- Phase 15 complete
+Last session: 2026-03-17
+Stopped at: Completed quick-001 (remove nutrition, update send time)
 Resume file: None
