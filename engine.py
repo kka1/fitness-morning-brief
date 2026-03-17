@@ -97,13 +97,16 @@ def compute_readiness(
     hrv_history: list[float],
     sleep_hours: float | None = None,
     sleep_efficiency: int | None = None,
+    sleep_quality_score: int | None = None,
 ) -> ReadinessResult:
     """Score today's readiness based on HRV vs 14-day baseline with sleep modifier.
 
     Three branches:
     1. No HRV data -> yellow default
     2. Cold start (<14 days history) -> yellow with caveat
-    3. Full scoring -> HRV ratio verdict + sleep downgrade modifier
+    3. Full scoring -> HRV ratio verdict + sleep/absolute-HRV modifiers
+
+    Sleep can downgrade (poor sleep) OR upgrade (excellent sleep + optimal absolute HRV).
 
     Returns ReadinessResult frozen dataclass with full reasoning chain.
     """
@@ -161,7 +164,7 @@ def compute_readiness(
     else:
         base_status = ReadinessStatus.RED
 
-    # Sleep modifier: can only downgrade, never upgrade
+    # Sleep modifier: can downgrade (poor sleep) or upgrade (excellent sleep + optimal HRV)
     sleep_thresholds = config.SLEEP_THRESHOLDS
     poor_sleep_reasons: list[str] = []
     if sleep_hours is not None and sleep_hours < sleep_thresholds["min_hours"]:
@@ -169,8 +172,25 @@ def compute_readiness(
     if sleep_efficiency is not None and sleep_efficiency < sleep_thresholds["min_efficiency_pct"]:
         poor_sleep_reasons.append(f"{sleep_efficiency}% sleep efficiency")
 
-    sleep_modifier_applied = len(poor_sleep_reasons) > 0
-    if sleep_modifier_applied:
+    sleep_downgrade = len(poor_sleep_reasons) > 0
+
+    # Upgrade check: yellow HRV (slightly below personal avg) can be upgraded to green
+    # when absolute HRV is in the optimal zone (>=50ms) and sleep quality is excellent (>=85).
+    # Rationale: a small dip from a high personal baseline is still excellent recovery
+    # when confirmed by great sleep — the gauges shouldn't contradict the verdict.
+    HRV_ABSOLUTE_OPTIMAL = 50  # ms — matches gauge zone threshold
+    SLEEP_UPGRADE_THRESHOLD = 85  # sleep quality score
+    sleep_upgrade = (
+        base_status == ReadinessStatus.YELLOW
+        and not sleep_downgrade
+        and hrv_today is not None
+        and hrv_today >= HRV_ABSOLUTE_OPTIMAL
+        and sleep_quality_score is not None
+        and sleep_quality_score >= SLEEP_UPGRADE_THRESHOLD
+    )
+
+    sleep_modifier_applied = sleep_downgrade or sleep_upgrade
+    if sleep_downgrade:
         # Downgrade one level: green->yellow, yellow->red, red stays red
         downgrade_map = {
             ReadinessStatus.GREEN: ReadinessStatus.YELLOW,
@@ -178,6 +198,8 @@ def compute_readiness(
             ReadinessStatus.RED: ReadinessStatus.RED,
         }
         final_status = downgrade_map[base_status]
+    elif sleep_upgrade:
+        final_status = ReadinessStatus.GREEN
     else:
         final_status = base_status
 
@@ -189,8 +211,13 @@ def compute_readiness(
         f"14-day average of {hrv_baseline:.0f}ms"
     )
 
-    if sleep_modifier_applied:
+    if sleep_downgrade:
         reasoning += f", but downgraded due to {' and '.join(poor_sleep_reasons)}"
+    elif sleep_upgrade:
+        reasoning += (
+            f", but upgraded to green — HRV is in the optimal zone ({hrv_today:.0f}ms) "
+            f"with excellent sleep (score {sleep_quality_score}/100)"
+        )
     else:
         verdict_text = {
             ReadinessStatus.GREEN: "push hard today",
@@ -2316,6 +2343,26 @@ if __name__ == "__main__":
     print(f"RedS: {r6.status.value} | {r6.reasoning}")
     assert r6.status == ReadinessStatus.RED
     assert r6.base_status == ReadinessStatus.RED
+
+    # Sleep upgrade: yellow HRV (60ms, avg 63ms = 95%) + optimal absolute HRV + excellent sleep -> green
+    r7 = compute_readiness(60.0, [63.0] * 14, sleep_hours=7.2, sleep_efficiency=90, sleep_quality_score=96)
+    print(f"Upg:  {r7.status.value} | {r7.reasoning}")
+    assert r7.base_status == ReadinessStatus.YELLOW, f"Expected yellow base, got {r7.base_status}"
+    assert r7.status == ReadinessStatus.GREEN, f"Expected green after upgrade, got {r7.status}"
+    assert r7.sleep_modifier_applied
+    print("  PASSED: Yellow HRV + optimal zone + excellent sleep -> upgraded to green")
+
+    # No upgrade when HRV is below optimal zone (e.g., 40ms)
+    r8 = compute_readiness(40.0, [43.0] * 14, sleep_hours=7.5, sleep_quality_score=95)
+    print(f"NoUp: {r8.status.value} | {r8.reasoning}")
+    assert r8.status == ReadinessStatus.YELLOW, f"Expected yellow (no upgrade, HRV too low), got {r8.status}"
+    print("  PASSED: Yellow HRV + below optimal zone -> stays yellow despite good sleep")
+
+    # No upgrade when sleep quality is mediocre
+    r9 = compute_readiness(55.0, [58.0] * 14, sleep_hours=6.5, sleep_quality_score=70)
+    print(f"NoUp2: {r9.status.value} | {r9.reasoning}")
+    assert r9.status == ReadinessStatus.YELLOW, f"Expected yellow (no upgrade, sleep only 70), got {r9.status}"
+    print("  PASSED: Yellow HRV + optimal zone but mediocre sleep -> stays yellow")
 
     # Frozen — should raise
     try:

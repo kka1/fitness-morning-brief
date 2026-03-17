@@ -301,6 +301,7 @@ def main() -> None:
                     bio.hrv_rmssd, hrv_history,
                     sleep_hours=getattr(bio, "sleep_hours", None),
                     sleep_efficiency=getattr(bio, "sleep_efficiency", None),
+                    sleep_quality_score=getattr(bio, "sleep_quality_score", None),
                 )
                 logger.info("Readiness: %s -- %s", readiness.status.value.upper(), readiness.reasoning)
 
