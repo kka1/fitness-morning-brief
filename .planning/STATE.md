@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 15 complete -- Zone 2 cardio & sauna fully integrated. Nutrition removed from pipeline (quick-001). Phase 16 (Conversational Replies) next.
+**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 01 (Message-ID tracking) complete.
 
 ## Current Position
 
-Phase: 15 of 16 (Zone 2 Cardio & Sauna)
-Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-03-17 -- Completed quick-002 (smarter progressive overload logic with failure detection)
+Phase: 16 of 16 (Conversational Email Replies)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-03-17 -- Completed 16-01-PLAN.md (Message-ID tracking and reply config)
 
-Progress: [██████████████████████████████] 98% (v1 complete, v2 phase 15 complete, phase 16 remaining)
+Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 1/3 complete)
 
 ## v1 Performance (archived)
 
@@ -52,6 +52,9 @@ Key decisions relevant to v2:
 - True stall requires 3 conditions: flat 3 sessions + failure detected + no top-of-range hit (quick-002)
 - Failure = >= 2 rep drop from first to last working set in same session (quick-002)
 - Stall with no failure = repeat recommendation, not deload (quick-002)
+- Message-ID domain: fitness-brief.local for outgoing emails (16-01)
+- Brief text stored with Message-ID for Claude context in reply handling (16-01)
+- user_modes singleton pattern (id=1 CHECK) matching cardio_state convention (16-01)
 
 ### Pending Todos
 
@@ -72,5 +75,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-17
-Stopped at: Completed quick-002 (smarter progressive overload logic)
+Stopped at: Completed 16-01-PLAN.md (Message-ID tracking and reply config)
 Resume file: None
