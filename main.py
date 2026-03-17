@@ -609,7 +609,7 @@ def main() -> None:
                         subject = f"Recovery Day Brief -- {today_label}"
                     else:
                         subject = f"\U0001f3cb\ufe0f Your Morning Training Brief -- {today_label}"
-                    ok = send_brief_smtp(
+                    ok, message_id = send_brief_smtp(
                         subject=subject,
                         html_body=html,
                         plain_text=brief,
@@ -617,6 +617,17 @@ def main() -> None:
                     )
                     if ok:
                         logger.info("Email sent to %s", config.EMAIL_ADDRESS)
+                        # Store Message-ID for reply matching (Phase 16)
+                        if message_id:
+                            msg_store = WorkoutStore()
+                            msg_store.store_brief_message(
+                                date_str=str(today),
+                                message_id=message_id,
+                                brief_text=brief,
+                                brief_type="morning",
+                            )
+                            msg_store.close()
+                            logger.info("Message-ID stored: %s", message_id)
                     else:
                         logger.warning("SMTP send failed -- saving brief to fallback file")
                         save_brief_fallback(brief, html)

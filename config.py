@@ -183,6 +183,17 @@ CARDIO_CONFIG: dict = {
     ]),
 }
 
+# Reply watcher (Phase 16)
+_reply = _program.get("reply", {})
+REPLY_CONFIG: dict = {
+    "window_start": _reply.get("window_start", "10:00"),
+    "window_end": _reply.get("window_end", "13:00"),
+    "poll_interval_min": _reply.get("poll_interval_min", 10),
+    "daily_cap": _reply.get("daily_cap", 2),
+    "vacation_max_days": _reply.get("vacation_max_days", 7),
+    "sick_max_days": _reply.get("sick_max_days", 14),
+}
+
 # Claude API configuration (optional in config.yaml — sensible defaults)
 _claude = _program.get("claude", {})
 CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")

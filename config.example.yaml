@@ -148,6 +148,15 @@ cardio:
     - "cycling"
     - "bike"
 
+# Reply watcher (Phase 16) — reply to morning brief for adjustments
+reply:
+  window_start: "10:00"    # Start of polling window (local time)
+  window_end: "13:00"      # End of polling window (local time)
+  poll_interval_min: 10    # Minutes between IMAP checks
+  daily_cap: 2             # Max adjusted briefs per day
+  vacation_max_days: 7     # Default max vacation mode duration
+  sick_max_days: 14        # Default max sick mode duration
+
 # Logging
 logging:
   retention_days: 30       # Days to keep log files

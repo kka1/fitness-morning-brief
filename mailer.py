@@ -16,6 +16,7 @@ import traceback
 from datetime import date, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import make_msgid
 from pathlib import Path
 
 import config
@@ -851,7 +852,7 @@ def send_brief_smtp(
     plain_text: str,
     to: str,
     dry_run: bool = False,
-) -> bool:
+) -> tuple[bool, str]:
     """Send an email via Gmail SMTP with App Password.
 
     Args:
@@ -862,45 +863,49 @@ def send_brief_smtp(
         dry_run: If True, build the message but don't send.
 
     Returns:
-        True if sent successfully (or dry_run), False on error.
+        Tuple of (success: bool, message_id: str). Message-ID is empty on failure.
     """
+    # Generate unique Message-ID for reply tracking (Phase 16)
+    message_id = make_msgid(domain="fitness-brief.local")
+
     # Build MIME message
     msg = MIMEMultipart("alternative")
     sender = config.SENDER_EMAIL
     msg["To"] = to
     msg["From"] = sender
     msg["Subject"] = subject
+    msg["Message-ID"] = message_id
     msg.attach(MIMEText(plain_text, "plain"))
     msg.attach(MIMEText(html_body, "html"))
 
     if dry_run:
         logger.info("[DRY RUN] Would send email to %s — Subject: %s — HTML size: %d bytes",
                      to, subject, len(html_body))
-        return True
+        return True, message_id
 
     if not config.GMAIL_APP_PASSWORD:
         logger.error("GMAIL_APP_PASSWORD not set in .env — cannot send email")
-        return False
+        return False, ""
 
     context = ssl.create_default_context()
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as server:
             server.login(sender, config.GMAIL_APP_PASSWORD)
             server.sendmail(sender, to, msg.as_string())
-        logger.info("Email sent to %s — Subject: %s", to, subject)
-        return True
+        logger.info("Email sent to %s — Subject: %s — Message-ID: %s", to, subject, message_id)
+        return True, message_id
     except smtplib.SMTPAuthenticationError:
         logger.error(
             "SMTP authentication failed — check GMAIL_APP_PASSWORD in .env. "
             "Generate at: myaccount.google.com/apppasswords (requires 2FA enabled)"
         )
-        return False
+        return False, ""
     except smtplib.SMTPException as e:
         logger.error("SMTP error sending email: %s", e)
-        return False
+        return False, ""
     except OSError as e:
         logger.error("Network error sending email: %s", e)
-        return False
+        return False, ""
 
 
 def send_error_alert(error: Exception, step: str, to: str) -> bool:
@@ -940,7 +945,8 @@ def send_error_alert(error: Exception, step: str, to: str) -> bool:
         f"Traceback:\n{tb_text}"
     )
 
-    return send_brief_smtp(subject, html_body, plain_text, to)
+    ok, _ = send_brief_smtp(subject, html_body, plain_text, to)
+    return ok
 
 
 def send_all_failed_email(errors: dict, to: str) -> bool:
@@ -1023,7 +1029,8 @@ def send_all_failed_email(errors: dict, to: str) -> bool:
         + "\n\nCheck API credentials, network connectivity, and service status pages."
     )
 
-    return send_brief_smtp(subject, html_body, plain_text, to)
+    ok, _ = send_brief_smtp(subject, html_body, plain_text, to)
+    return ok
 
 
 def save_brief_fallback(brief_text: str, html_body: str) -> str:
@@ -1106,7 +1113,7 @@ rep on squats feels like RPE 9+, stay at 180lb for one more session.
     subject = f"Your Morning Training Brief — {today}"
 
     print("Sending test email (dry run)...")
-    ok = send_brief_smtp(
+    ok, msg_id = send_brief_smtp(
         subject=subject,
         html_body=html,
         plain_text=sample_brief,
@@ -1116,5 +1123,6 @@ rep on squats feels like RPE 9+, stay at 180lb for one more session.
 
     if ok:
         print(f"\n[DRY RUN] Test passed for {config.EMAIL_ADDRESS}")
+        print(f"Message-ID: {msg_id}")
     else:
         print("\nFailed dry run test. Check errors above.")
