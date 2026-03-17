@@ -191,7 +191,7 @@ CLAUDE_MAX_TOKENS: int = _claude.get("max_tokens", 1000)
 
 # Email delivery (optional in config.yaml — sensible defaults)
 _email = _program.get("email", {})
-SEND_TIME: str = _email.get("send_time", "08:30")
+SEND_TIME: str = _email.get("send_time", "10:00")
 TIMEZONE: str = _email.get("timezone", "US/Central")
 
 # Logging (optional in config.yaml — sensible defaults)

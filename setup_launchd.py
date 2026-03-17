@@ -184,7 +184,7 @@ def main() -> None:
     install_parser.add_argument(
         "--time",
         default=None,
-        help="Send time in HH:MM local format (default: from config.yaml, fallback 08:30)",
+        help="Send time in HH:MM local format (default: from config.yaml, fallback 10:00)",
     )
     install_parser.add_argument(
         "--tz",
@@ -209,13 +209,13 @@ def main() -> None:
             try:
                 import config as cfg
                 if send_time is None:
-                    send_time = getattr(cfg, "SEND_TIME", "08:30")
+                    send_time = getattr(cfg, "SEND_TIME", "10:00")
                 if tz_name is None:
                     tz_name = getattr(cfg, "TIMEZONE", "US/Central")
             except Exception:
                 # config.py may fail if .env is incomplete -- use defaults
                 if send_time is None:
-                    send_time = "08:30"
+                    send_time = "10:00"
                 if tz_name is None:
                     tz_name = "US/Central"
 
