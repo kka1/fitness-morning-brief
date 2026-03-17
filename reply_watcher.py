@@ -1,7 +1,8 @@
 """Reply watcher for Fitness Morning Brief emails.
 
 Polls Gmail IMAP for replies to sent morning briefs, classifies intent,
-and routes to appropriate handler (resend, keyword override, clarification).
+and routes to appropriate handler (resend, keyword override, free-text
+adjustment via Claude, sick/vacation mode, clarification).
 
 Run standalone: python reply_watcher.py
 Designed to be called by launchd every 10 minutes during the reply window.
@@ -14,6 +15,7 @@ Loop prevention layers:
 
 from __future__ import annotations
 
+import calendar
 import email
 import email.utils
 import fcntl
@@ -22,13 +24,15 @@ import logging
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from email.message import Message
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import make_msgid
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import anthropic
 
 import config
 from workout_store import WorkoutStore
@@ -391,6 +395,459 @@ def handle_clarification(store: WorkoutStore) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Claude adjustment prompts
+# ---------------------------------------------------------------------------
+
+ADJUSTMENT_SYSTEM_PROMPT = """\
+You are a personal strength coach assistant. The user received a morning training
+brief and has replied with a modification request.
+
+Your job:
+1. Understand what the user wants changed
+2. Generate ONLY the changed sections (not the full brief)
+3. Start with a one-line explanation of what you changed and why
+4. Use the same formatting (## headers, markdown) as the original brief
+5. ONLY reference exercises from the original brief -- do NOT invent new exercises
+6. For time constraints, reduce volume (fewer sets or exercises) while keeping the most important compound movements
+7. For exercise swaps, suggest alternatives from the user's training program
+8. For intensity changes, adjust weights/reps accordingly
+9. For general coaching questions, answer directly in 2-3 sentences without regenerating any brief sections
+
+If you cannot understand the request, say so clearly in one sentence.
+"""
+
+ADJUSTMENT_USER_TEMPLATE = """\
+Here is the morning brief sent earlier today:
+---
+{original_brief_text}
+---
+
+The user replied with:
+---
+{reply_text}
+---
+
+Generate the adjusted sections only (or answer the question directly).
+"""
+
+
+# ---------------------------------------------------------------------------
+# Markdown-to-HTML helper (minimal, for adjusted brief emails)
+# ---------------------------------------------------------------------------
+
+def _simple_md_to_html(text: str) -> str:
+    """Convert basic markdown (headers, bold, italic, lists) to HTML."""
+    lines = text.split("\n")
+    result = []
+    in_list = False
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if in_list:
+                result.append("</ul>")
+                in_list = False
+            result.append("<br>")
+            continue
+
+        # Headers
+        header_match = re.match(r"^(#{2,3})\s+(.+)", stripped)
+        if header_match:
+            if in_list:
+                result.append("</ul>")
+                in_list = False
+            level = len(header_match.group(1))
+            htext = header_match.group(2)
+            htext = re.sub(r"\*\*(.+?)\*\*", r"\1", htext)
+            size = "15px" if level == 2 else "13px"
+            result.append(
+                f"<p style='margin:12px 0 4px 0;font-size:{size};font-weight:600;"
+                f"color:#1f1f1f;'>{htext}</p>"
+            )
+            continue
+
+        # Bold and italic
+        stripped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", stripped)
+        stripped = re.sub(r"\*(.+?)\*", r"<em>\1</em>", stripped)
+
+        # List items
+        if re.match(r"^[-•]\s", stripped):
+            if not in_list:
+                result.append("<ul style='margin:4px 0;padding-left:20px;'>")
+                in_list = True
+            item_text = re.sub(r"^[-•]\s+", "", stripped)
+            result.append(f"<li style='margin:2px 0;'>{item_text}</li>")
+            continue
+
+        if in_list:
+            result.append("</ul>")
+            in_list = False
+
+        result.append(f"<p style='margin:4px 0;'>{stripped}</p>")
+
+    if in_list:
+        result.append("</ul>")
+
+    return "\n".join(result)
+
+
+# ---------------------------------------------------------------------------
+# Date parsing helper for mode expiry
+# ---------------------------------------------------------------------------
+
+_WEEKDAYS = {
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+    "friday": 4, "saturday": 5, "sunday": 6,
+    "mon": 0, "tue": 1, "wed": 2, "thu": 3,
+    "fri": 4, "sat": 5, "sun": 6,
+}
+
+_MONTHS = {name.lower(): num for num, name in enumerate(calendar.month_name) if num}
+_MONTHS.update({name.lower(): num for num, name in enumerate(calendar.month_abbr) if num})
+
+
+def _parse_expiry_date(reply_text: str, default_days: int) -> str:
+    """Parse an expiry date from reply text, returning ISO date string.
+
+    Looks for patterns like:
+      - "until Friday" -> next occurrence of Friday
+      - "until March 25" or "until Mar 25" -> that date
+      - "5 days" or "for 5 days" -> today + 5 days
+      - Default: today + default_days
+    """
+    text = reply_text.lower()
+    today = datetime.now(ZoneInfo(config.TIMEZONE)).date()
+
+    # Pattern: "N days"
+    days_match = re.search(r"(\d+)\s*days?", text)
+    if days_match:
+        n = int(days_match.group(1))
+        return (today + timedelta(days=n)).isoformat()
+
+    # Pattern: "until {weekday}"
+    for word in text.split():
+        cleaned = word.strip(".,!;:")
+        if cleaned in _WEEKDAYS:
+            target_wd = _WEEKDAYS[cleaned]
+            days_ahead = (target_wd - today.weekday()) % 7
+            if days_ahead == 0:
+                days_ahead = 7  # next week if same day
+            return (today + timedelta(days=days_ahead)).isoformat()
+
+    # Pattern: "until {month} {day}" or "{month} {day}"
+    month_day_match = re.search(
+        r"(january|february|march|april|may|june|july|august|september|"
+        r"october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+        r"\s+(\d{1,2})",
+        text,
+    )
+    if month_day_match:
+        month_num = _MONTHS[month_day_match.group(1)]
+        day_num = int(month_day_match.group(2))
+        year = today.year
+        try:
+            target = today.replace(month=month_num, day=day_num)
+            if target < today:
+                target = target.replace(year=year + 1)
+            return target.isoformat()
+        except ValueError:
+            pass  # invalid date, fall through to default
+
+    # Default
+    return (today + timedelta(days=default_days)).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# Adjustment handler (Claude-powered free-text)
+# ---------------------------------------------------------------------------
+
+def handle_adjustment(reply_text: str, store: WorkoutStore, today_str: str) -> None:
+    """Interpret a free-text reply via Claude and send an adjusted brief.
+
+    Retrieves the original brief text for context, calls Claude to generate
+    only the changed sections, and sends a new email with a distinct subject.
+
+    Args:
+        reply_text: The user's reply text (cleaned).
+        store: WorkoutStore instance.
+        today_str: Today's date as YYYY-MM-DD.
+    """
+    from mailer import send_brief_smtp
+
+    tz = ZoneInfo(config.TIMEZONE)
+    now = datetime.now(tz)
+    today_label = now.strftime("%A, %B %d")
+
+    # Retrieve original brief text
+    original_brief_text = None
+    msg_ids = store.get_today_message_ids(today_str)
+    for msg_id in msg_ids:
+        text = store.get_brief_text_for_message(msg_id)
+        if text:
+            original_brief_text = text
+            break
+
+    if not original_brief_text:
+        logger.warning("No original brief text found for today -- sending clarification")
+        _send_simple_email(
+            store,
+            today_str,
+            today_label,
+            "No Brief Found",
+            "No morning brief found for today to adjust. Try 'resend' to get a fresh brief first.",
+            brief_type="clarification",
+        )
+        return
+
+    # Call Claude API for adjustment
+    try:
+        client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+        response = client.messages.create(
+            model=config.CLAUDE_MODEL,
+            max_tokens=1000,
+            system=ADJUSTMENT_SYSTEM_PROMPT,
+            messages=[{
+                "role": "user",
+                "content": ADJUSTMENT_USER_TEMPLATE.format(
+                    original_brief_text=original_brief_text,
+                    reply_text=reply_text,
+                ),
+            }],
+            timeout=60.0,
+        )
+        adjusted_text = response.content[0].text
+    except Exception as e:
+        logger.error("Claude API error during adjustment: %s", e)
+        _send_simple_email(
+            store,
+            today_str,
+            today_label,
+            "Adjustment Failed",
+            "Sorry, I couldn't process your adjustment request right now. "
+            "Try 'resend' for a fresh brief, or reply again in a few minutes.",
+            brief_type="clarification",
+        )
+        return
+
+    # Build and send adjusted brief email
+    first_line = adjusted_text.split("\n", 1)[0].strip()
+    adjusted_html = _simple_md_to_html(adjusted_text)
+
+    html_body = (
+        '<html><body style="font-family: \'Roboto\', Arial, sans-serif; '
+        'max-width: 600px; margin: 0 auto; padding: 20px;">'
+        '<h2 style="color: #1a73e8;">Adjusted Brief</h2>'
+        f'<p style="color: #666; font-style: italic;">Adjusted per your request: {first_line}</p>'
+        '<hr style="border: 1px solid #e0e0e0;">'
+        f'{adjusted_html}'
+        '<hr style="border: 1px solid #e0e0e0;">'
+        '<p style="color: #999; font-size: 12px;">Generated by Fitness Morning Brief</p>'
+        '</body></html>'
+    )
+    plain_text = f"Adjusted Brief\n\n{adjusted_text}"
+    subject = f"Adjusted: Your Morning Training Brief -- {today_label}"
+
+    ok, msg_id = send_brief_smtp(
+        subject=subject,
+        html_body=html_body,
+        plain_text=plain_text,
+        to=config.EMAIL_ADDRESS,
+    )
+
+    if ok and msg_id:
+        store.store_brief_message(today_str, msg_id, plain_text, brief_type="adjusted")
+        logger.info("Adjusted brief sent -- Message-ID: %s", msg_id)
+    else:
+        logger.error("Failed to send adjusted brief email")
+
+
+# ---------------------------------------------------------------------------
+# Mode change handler (sick / vacation)
+# ---------------------------------------------------------------------------
+
+def handle_mode_change(intent: str, reply_text: str, store: WorkoutStore) -> None:
+    """Activate sick or vacation mode with expiry date.
+
+    Parses expiry from reply text (heuristic), stores mode in SQLite,
+    and sends a confirmation email.
+
+    Args:
+        intent: "sick_mode" or "vacation_mode".
+        reply_text: The user's reply text.
+        store: WorkoutStore instance.
+    """
+    from mailer import send_brief_smtp
+
+    tz = ZoneInfo(config.TIMEZONE)
+    now = datetime.now(tz)
+    today_str = now.strftime("%Y-%m-%d")
+    today_label = now.strftime("%A, %B %d")
+
+    mode = "sick" if intent == "sick_mode" else "vacation"
+    default_days = (
+        config.REPLY_CONFIG["sick_max_days"]
+        if mode == "sick"
+        else config.REPLY_CONFIG["vacation_max_days"]
+    )
+
+    expires_at = _parse_expiry_date(reply_text, default_days)
+
+    try:
+        store.set_user_mode(mode=mode, started_at=today_str, expires_at=expires_at)
+    except Exception as e:
+        logger.error("Failed to set user mode: %s", e)
+        return
+
+    # Build confirmation
+    if mode == "sick":
+        title = "Sick Mode Activated"
+        explanation = (
+            f"Sick mode activated. Your morning briefs will focus on rest and "
+            f"recovery until {expires_at}. Reply BACK when you're feeling better."
+        )
+    else:
+        title = "Vacation Mode Activated"
+        explanation = (
+            f"Vacation mode activated. Your morning briefs will include "
+            f"bodyweight-only, no-equipment workouts until {expires_at}. "
+            f"Reply BACK when you're home."
+        )
+
+    html_body = (
+        '<html><body style="font-family: \'Roboto\', Arial, sans-serif; padding: 20px;">'
+        f"<h2>{title}</h2>"
+        f"<p><em>{explanation}</em></p>"
+        "<hr>"
+        '<p style="color: #666; font-size: 12px;">Reply BACK to exit this mode early.</p>'
+        "</body></html>"
+    )
+    plain_text = f"{title}\n\n{explanation}"
+    subject = f"Adjusted: Your Morning Training Brief -- {today_label}"
+
+    ok, msg_id = send_brief_smtp(
+        subject=subject,
+        html_body=html_body,
+        plain_text=plain_text,
+        to=config.EMAIL_ADDRESS,
+    )
+
+    if ok and msg_id:
+        store.store_brief_message(today_str, msg_id, plain_text, brief_type="adjusted")
+        logger.info("%s mode activated until %s -- Message-ID: %s", mode, expires_at, msg_id)
+    else:
+        logger.error("Failed to send %s mode confirmation email", mode)
+
+
+# ---------------------------------------------------------------------------
+# Mode exit handler
+# ---------------------------------------------------------------------------
+
+def handle_mode_exit(store: WorkoutStore) -> None:
+    """Clear the active user mode (sick/vacation) and send confirmation.
+
+    Args:
+        store: WorkoutStore instance.
+    """
+    from mailer import send_brief_smtp
+
+    tz = ZoneInfo(config.TIMEZONE)
+    now = datetime.now(tz)
+    today_str = now.strftime("%Y-%m-%d")
+    today_label = now.strftime("%A, %B %d")
+
+    current_mode = store.get_user_mode()
+    if not current_mode:
+        _send_simple_email(
+            store,
+            today_str,
+            today_label,
+            "No Active Mode",
+            "No active mode to exit. Your briefs are already in normal mode.",
+            brief_type="clarification",
+        )
+        return
+
+    try:
+        store.clear_user_mode()
+    except Exception as e:
+        logger.error("Failed to clear user mode: %s", e)
+        return
+
+    title = "Welcome Back!"
+    explanation = (
+        "Welcome back! Your morning briefs are back to normal training mode. "
+        "Tomorrow's brief will have your regular workout prescription."
+    )
+
+    html_body = (
+        '<html><body style="font-family: \'Roboto\', Arial, sans-serif; padding: 20px;">'
+        f"<h2>{title}</h2>"
+        f"<p><em>{explanation}</em></p>"
+        "<hr>"
+        '<p style="color: #666; font-size: 12px;">Normal training briefs resume tomorrow.</p>'
+        "</body></html>"
+    )
+    plain_text = f"{title}\n\n{explanation}"
+    subject = f"Adjusted: Your Morning Training Brief -- {today_label}"
+
+    ok, msg_id = send_brief_smtp(
+        subject=subject,
+        html_body=html_body,
+        plain_text=plain_text,
+        to=config.EMAIL_ADDRESS,
+    )
+
+    if ok and msg_id:
+        store.store_brief_message(today_str, msg_id, plain_text, brief_type="adjusted")
+        logger.info("Mode exited, back to normal -- Message-ID: %s", msg_id)
+    else:
+        logger.error("Failed to send mode exit confirmation email")
+
+
+# ---------------------------------------------------------------------------
+# Simple email helper (used by multiple handlers for error/info messages)
+# ---------------------------------------------------------------------------
+
+def _send_simple_email(
+    store: WorkoutStore,
+    today_str: str,
+    today_label: str,
+    title: str,
+    explanation: str,
+    brief_type: str = "adjusted",
+) -> None:
+    """Send a simple HTML email and store its Message-ID.
+
+    Used internally by handlers for error messages, confirmations, etc.
+    """
+    from mailer import send_brief_smtp
+
+    html_body = (
+        '<html><body style="font-family: \'Roboto\', Arial, sans-serif; padding: 20px;">'
+        f"<h2>{title}</h2>"
+        f"<p><em>{explanation}</em></p>"
+        "<hr>"
+        '<p style="color: #666; font-size: 12px;">Generated by Fitness Morning Brief</p>'
+        "</body></html>"
+    )
+    plain_text = f"{title}\n\n{explanation}"
+    subject = f"Adjusted: Your Morning Training Brief -- {today_label}"
+
+    ok, msg_id = send_brief_smtp(
+        subject=subject,
+        html_body=html_body,
+        plain_text=plain_text,
+        to=config.EMAIL_ADDRESS,
+    )
+
+    if ok and msg_id:
+        store.store_brief_message(today_str, msg_id, plain_text, brief_type=brief_type)
+        logger.info("Simple email (%s) sent -- Message-ID: %s", title, msg_id)
+    else:
+        logger.error("Failed to send simple email: %s", title)
+
+
+# ---------------------------------------------------------------------------
 # Lock file management
 # ---------------------------------------------------------------------------
 
@@ -523,14 +980,21 @@ def main() -> None:
                 handle_resend()
             elif intent in ("rest_override", "deload_override", "skip_override"):
                 handle_keyword_override(intent, store)
-            elif intent == "sick_mode":
-                logger.info("Sick mode requested -- not yet implemented (Plan 04)")
-            elif intent == "vacation_mode":
-                logger.info("Vacation mode requested -- not yet implemented (Plan 04)")
+            elif intent in ("sick_mode", "vacation_mode"):
+                try:
+                    handle_mode_change(intent, text, store)
+                except Exception as e:
+                    logger.error("Mode change handler error: %s", e)
             elif intent == "mode_exit":
-                logger.info("Mode exit requested -- not yet implemented (Plan 04)")
+                try:
+                    handle_mode_exit(store)
+                except Exception as e:
+                    logger.error("Mode exit handler error: %s", e)
             elif intent == "adjustment":
-                logger.info("Free-text adjustment requested -- not yet implemented (Plan 03)")
+                try:
+                    handle_adjustment(text, store, today_str)
+                except Exception as e:
+                    logger.error("Adjustment handler error: %s", e)
             elif intent == "ambiguous":
                 handle_clarification(store)
 
