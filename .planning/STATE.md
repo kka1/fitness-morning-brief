@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 01 (Message-ID tracking) complete.
+**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 02 (Reply watcher) complete.
 
 ## Current Position
 
 Phase: 16 of 16 (Conversational Email Replies)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-03-17 -- Completed 16-01-PLAN.md (Message-ID tracking and reply config)
+Last activity: 2026-03-17 -- Completed 16-02-PLAN.md (Reply watcher with IMAP polling and intent classification)
 
-Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 1/3 complete)
+Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 2/3 complete)
 
 ## v1 Performance (archived)
 
@@ -55,6 +55,9 @@ Key decisions relevant to v2:
 - Message-ID domain: fitness-brief.local for outgoing emails (16-01)
 - Brief text stored with Message-ID for Claude context in reply handling (16-01)
 - user_modes singleton pattern (id=1 CHECK) matching cardio_state convention (16-01)
+- Intent classification uses exact keyword matching, vacation uses regex patterns (16-02)
+- Keyword override emails use simple HTML, not Material Design template (16-02)
+- Short ambiguous replies (<3 words) get one clarification attempt only (16-02)
 
 ### Pending Todos
 
@@ -75,5 +78,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-17
-Stopped at: Completed 16-01-PLAN.md (Message-ID tracking and reply config)
+Stopped at: Completed 16-02-PLAN.md (Reply watcher with IMAP polling and intent classification)
 Resume file: None
