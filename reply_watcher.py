@@ -412,6 +412,7 @@ Your job:
 7. For exercise swaps, suggest alternatives from the user's training program
 8. For intensity changes, adjust weights/reps accordingly
 9. For general coaching questions, answer directly in 2-3 sentences without regenerating any brief sections
+10. If the original brief includes a cardio recommendation (zone 2 session), preserve the cardio section in your response unless the user's request specifically changes or removes it
 
 If you cannot understand the request, say so clearly in one sentence.
 """
