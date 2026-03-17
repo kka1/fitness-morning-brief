@@ -77,6 +77,19 @@ def log_step(logger: logging.Logger, step_name: str):
         raise
 
 
+def get_active_mode(store) -> dict | None:
+    """Check if a multi-day mode (sick, vacation) is active. Auto-expires if past date."""
+    from datetime import date
+    mode = store.get_user_mode()
+    if mode is None or mode.get("mode") is None:
+        return None
+    # Auto-expire if past the expires_at date
+    if mode.get("expires_at") and date.today().isoformat() > mode["expires_at"]:
+        store.clear_user_mode()
+        return None
+    return mode
+
+
 def _get_ramp_cap(ramp_week: int) -> int:
     """Look up the weekly cardio session cap for a given ramp week.
 
@@ -280,6 +293,14 @@ def main() -> None:
                         result["cached_count"], result["source"], result["count"],
                     )
                 store.close()
+
+            # --- Step 3b: Check for active multi-day mode (sick/vacation) ---
+            current_step = "check active mode"
+            store = WorkoutStore()
+            active_mode = get_active_mode(store)
+            store.close()
+            if active_mode:
+                logger.info("Active mode: %s (expires: %s)", active_mode["mode"], active_mode.get("expires_at", "manual"))
 
             # --- Step 4: Compute readiness ---
             current_step = "compute readiness"
@@ -534,7 +555,7 @@ def main() -> None:
                             next_session = {"session_key": lookup_key, "session": config.SESSIONS[k]}
                             break
 
-                system_prompt = build_system_prompt(readiness_status=readiness.status.value)
+                system_prompt = build_system_prompt(readiness_status=readiness.status.value, mode=active_mode["mode"] if active_mode else None)
                 user_prompt = build_user_prompt(
                     bio=enriched_bio,
                     readiness=readiness,
