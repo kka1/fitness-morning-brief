@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-03-13)
 Phase: 15 of 16 (Zone 2 Cardio & Sauna)
 Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-03-17 -- Completed quick-001 (remove nutrition from emails, send time to 10 AM CST)
+Last activity: 2026-03-17 -- Completed quick-002 (smarter progressive overload logic with failure detection)
 
 Progress: [██████████████████████████████] 98% (v1 complete, v2 phase 15 complete, phase 16 remaining)
 
@@ -49,6 +49,9 @@ Key decisions relevant to v2:
 - Resting HR falls back to 70 bpm when unavailable (15-02)
 - Activity date extracted from Fitbit startTime ISO string, duration_ms -> minutes (15-03)
 - Cardio pipeline is non-fatal: errors logged and skipped (15-03)
+- True stall requires 3 conditions: flat 3 sessions + failure detected + no top-of-range hit (quick-002)
+- Failure = >= 2 rep drop from first to last working set in same session (quick-002)
+- Stall with no failure = repeat recommendation, not deload (quick-002)
 
 ### Pending Todos
 
@@ -64,9 +67,10 @@ Key decisions relevant to v2:
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 001 | Remove nutrition from emails, send time to 10 AM, reply window 10-1 PM | 2026-03-17 | 576e9db | [001-remove-nutrition-from-emails-send-time-t](./quick/001-remove-nutrition-from-emails-send-time-t/) |
+| 002 | Smarter progressive overload: failure detection, 3-condition stall, no-failure repeat path | 2026-03-17 | edfe442 | [002-smarter-progressive-overload-logic](./quick/002-smarter-progressive-overload-logic/) |
 
 ## Session Continuity
 
 Last session: 2026-03-17
-Stopped at: Completed quick-001 (remove nutrition, update send time)
+Stopped at: Completed quick-002 (smarter progressive overload logic)
 Resume file: None
