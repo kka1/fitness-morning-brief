@@ -59,6 +59,12 @@ Key decisions relevant to v2:
 - No fiber tracking needed per user decision (carbs, fat, protein only)
 - Cronometer retroactive sync behavior unknown -- editing food entries in Cronometer may not update Fitbit retroactively
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 001 | Remove nutrition from emails, send time to 10 AM, reply window 10-1 PM | 2026-03-17 | 576e9db | [001-remove-nutrition-from-emails-send-time-t](./quick/001-remove-nutrition-from-emails-send-time-t/) |
+
 ## Session Continuity
 
 Last session: 2026-03-17
