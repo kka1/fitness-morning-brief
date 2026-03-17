@@ -143,6 +143,34 @@ CREATE INDEX IF NOT EXISTS idx_exercise_sets_workout ON exercise_sets(workout_id
 CREATE INDEX IF NOT EXISTS idx_biometrics_date ON biometrics(date DESC);
 CREATE INDEX IF NOT EXISTS idx_nutrition_daily_date ON nutrition_daily(date DESC);
 CREATE INDEX IF NOT EXISTS idx_cardio_sessions_date ON cardio_sessions(date DESC);
+
+CREATE TABLE IF NOT EXISTS brief_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    message_id TEXT NOT NULL UNIQUE,
+    sent_at TEXT NOT NULL,
+    brief_text TEXT,
+    brief_type TEXT DEFAULT 'morning'
+);
+
+CREATE TABLE IF NOT EXISTS user_modes (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    mode TEXT,
+    started_at TEXT,
+    expires_at TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reply_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    reply_message_id TEXT,
+    intent TEXT NOT NULL,
+    processed_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_brief_messages_date ON brief_messages(date DESC);
+CREATE INDEX IF NOT EXISTS idx_reply_log_date ON reply_log(date DESC);
 """
 
 
@@ -485,6 +513,121 @@ class WorkoutStore:
                 result["yellow_count"] += 1
 
         return result
+
+    # -------------------------------------------------------------------
+    # Reply infrastructure (Phase 16)
+    # -------------------------------------------------------------------
+
+    def store_brief_message(
+        self,
+        date_str: str,
+        message_id: str,
+        brief_text: str,
+        brief_type: str = "morning",
+    ) -> None:
+        """Store a sent brief's Message-ID and text for reply matching."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO brief_messages (date, message_id, sent_at, brief_text, brief_type)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (date_str, message_id, datetime.now(timezone.utc).isoformat(), brief_text, brief_type),
+            )
+
+    def get_today_message_ids(self, date_str: str) -> list[str]:
+        """Get all Message-IDs for briefs sent on a given date."""
+        rows = self.conn.execute(
+            "SELECT message_id FROM brief_messages WHERE date = ? ORDER BY sent_at",
+            (date_str,),
+        ).fetchall()
+        return [row[0] for row in rows]
+
+    def get_brief_text_for_message(self, message_id: str) -> str | None:
+        """Get the brief plain text for a given Message-ID."""
+        row = self.conn.execute(
+            "SELECT brief_text FROM brief_messages WHERE message_id = ?",
+            (message_id,),
+        ).fetchone()
+        return row[0] if row else None
+
+    def is_system_message_id(self, message_id: str) -> bool:
+        """Check if a Message-ID belongs to a brief we sent."""
+        row = self.conn.execute(
+            "SELECT 1 FROM brief_messages WHERE message_id = ? LIMIT 1",
+            (message_id,),
+        ).fetchone()
+        return row is not None
+
+    def is_reply_processed(self, reply_message_id: str) -> bool:
+        """Check if a reply has already been processed (dedup guard)."""
+        row = self.conn.execute(
+            "SELECT 1 FROM reply_log WHERE reply_message_id = ? LIMIT 1",
+            (reply_message_id,),
+        ).fetchone()
+        return row is not None
+
+    def log_reply(self, date_str: str, reply_message_id: str, intent: str) -> None:
+        """Log a processed reply for dedup and daily cap tracking."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO reply_log (date, reply_message_id, intent, processed_at)
+                   VALUES (?, ?, ?, ?)""",
+                (date_str, reply_message_id, intent, datetime.now(timezone.utc).isoformat()),
+            )
+
+    def get_reply_count_for_date(self, date_str: str) -> int:
+        """Get the number of replies processed on a given date (for daily cap)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) FROM reply_log WHERE date = ?",
+            (date_str,),
+        ).fetchone()
+        return row[0] if row else 0
+
+    def get_user_mode(self) -> dict | None:
+        """Get the current user mode (sick/vacation) or None if no active mode."""
+        self.conn.row_factory = sqlite3.Row
+        row = self.conn.execute(
+            "SELECT mode, started_at, expires_at FROM user_modes WHERE id = 1"
+        ).fetchone()
+        self.conn.row_factory = None
+
+        if not row or row["mode"] is None:
+            return None
+
+        return {
+            "mode": row["mode"],
+            "started_at": row["started_at"],
+            "expires_at": row["expires_at"],
+        }
+
+    def set_user_mode(self, mode: str, started_at: str, expires_at: str) -> None:
+        """Set or update the user mode (sick/vacation) with expiry."""
+        now_str = datetime.now(timezone.utc).isoformat()
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO user_modes (id, mode, started_at, expires_at, updated_at)
+                   VALUES (1, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                       mode = excluded.mode,
+                       started_at = excluded.started_at,
+                       expires_at = excluded.expires_at,
+                       updated_at = excluded.updated_at""",
+                (mode, started_at, expires_at, now_str),
+            )
+
+    def clear_user_mode(self) -> None:
+        """Clear the active user mode (return to normal operation)."""
+        now_str = datetime.now(timezone.utc).isoformat()
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO user_modes (id, mode, started_at, expires_at, updated_at)
+                   VALUES (1, NULL, NULL, NULL, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                       mode = NULL,
+                       started_at = NULL,
+                       expires_at = NULL,
+                       updated_at = excluded.updated_at""",
+                (now_str,),
+            )
 
     # -------------------------------------------------------------------
     # Read methods
