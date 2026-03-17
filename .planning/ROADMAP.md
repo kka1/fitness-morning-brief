@@ -224,8 +224,14 @@ Plans:
   2. Replying with free text (e.g., "only 30 min today" or "swap squats for lunges") produces a Claude-adjusted brief that respects the constraint while keeping all other sections intact
   3. Adjusted briefs arrive as new standalone emails (not threaded replies) with all v2 sections (nutrition, cardio) included
   4. The system never replies to its own emails -- loop prevention is enforced via Message-ID tracking and rate limiting
-  5. Reply detection runs via launchd every 5 minutes between 8 AM and 12 PM daily, and does not run outside that window
-**Plans**: TBD
+  5. Reply detection runs via launchd every 10 minutes between 10 AM and 1 PM CST daily, and does not run outside that window
+**Plans**: 4 plans
+
+Plans:
+- [ ] 16-01-PLAN.md — Message-ID tracking infrastructure, reply SQLite tables, config section
+- [ ] 16-02-PLAN.md — reply_watcher.py core: IMAP polling, intent classification, resend/keyword handlers
+- [ ] 16-03-PLAN.md — Mode-aware morning pipeline: sick/vacation system prompts, auto-expiry
+- [ ] 16-04-PLAN.md — Claude adjustment handler, mode handlers, launchd plist, end-to-end verification
 
 ## Progress
 
@@ -250,4 +256,4 @@ Plans:
 | 13. Tech Debt Cleanup | v1 | 2/2 | Complete | 2026-03-09 |
 | 14. Nutrition Coaching | v2 | 3/3 | Complete | 2026-03-13 |
 | 15. Zone 2 Cardio & Sauna | v2 | 3/3 | Complete | 2026-03-13 |
-| 16. Conversational Email Replies | v2 | 0/TBD | Not started | - |
+| 16. Conversational Email Replies | v2 | 0/4 | Not started | - |
