@@ -567,9 +567,6 @@ def format_brief_html(
     bio=None,
     body_comp=None,
     source_status: dict | None = None,
-    nutrition_data=None,
-    macro_targets=None,
-    nutrition_averages: dict | None = None,
 ) -> str:
     """Build a Material Design HTML email from Claude's brief + structured data.
 
@@ -729,14 +726,7 @@ def format_brief_html(
             )
     session_card = _card("Today's Workout", "🏋️", workout_notice + session_content)
 
-    # --- Nutrition card (replaces Daily Targets) ---
-    nutrition_coaching_text = sections.get("nutrition_coaching", "")
-    nutrition_card = _build_nutrition_card(
-        nutrition_data,
-        macro_targets,
-        nutrition_averages=nutrition_averages,
-        nutrition_coaching_text=nutrition_coaching_text,
-    )
+    # --- Nutrition card removed (nutrition coaching disabled) ---
 
     # --- Body recomp card (with Withings degradation notice) ---
     withings_notice = ""
@@ -827,9 +817,6 @@ def format_brief_html(
 
           <!-- Today's Workout -->
           <tr><td>{session_card}</td></tr>
-
-          <!-- Nutrition -->
-          <tr><td>{nutrition_card}</td></tr>
 
           <!-- Body Recomp -->
           <tr><td>{recomp_card}</td></tr>

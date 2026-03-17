@@ -141,12 +141,10 @@ def main() -> None:
             BiometricData,
             BodyComposition,
             FetchResult,
-            NutritionData,
             SourceStatus,
             _classify_error,
             fetch_activity_log,
             fetch_all_biometrics,
-            fetch_nutrition,
             get_fitbit_client,
             fetch_withings_body_composition,
             fetch_withings_history,
@@ -154,11 +152,8 @@ def main() -> None:
         )
         from engine import (
             CardioRecommendation,
-            MacroTargets,
             analyze_body_composition,
             compute_cardio_plan,
-            compute_macro_targets,
-            compute_nutrition_averages,
             compute_readiness,
             compute_zone2_hr,
             determine_today_plan,
@@ -267,34 +262,6 @@ def main() -> None:
                     logger.info("Weight: %skg (%slb)", body_comp_latest.weight_kg, weight_lbs)
                 else:
                     logger.info("No Withings data available")
-
-            # --- Step 2b: Fetch nutrition (yesterday's macros from Fitbit) ---
-            current_step = "fetch nutrition"
-            nutrition_data = None
-            with log_step(logger, "Fetch nutrition"):
-                try:
-                    fitbit_client = get_fitbit_client()
-                    nutrition_data = fetch_nutrition(fitbit_client, yesterday)
-                    if nutrition_data.has_data:
-                        store = WorkoutStore()
-                        store.store_nutrition(
-                            date_str=str(yesterday),
-                            calories=nutrition_data.calories,
-                            protein_g=nutrition_data.protein_g,
-                            carbs_g=nutrition_data.carbs_g,
-                            fat_g=nutrition_data.fat_g,
-                        )
-                        store.close()
-                        logger.info(
-                            "Nutrition: %d cal | P %.0fg | C %.0fg | F %.0fg",
-                            nutrition_data.calories, nutrition_data.protein_g,
-                            nutrition_data.carbs_g, nutrition_data.fat_g,
-                        )
-                    else:
-                        logger.info("Nutrition: no data for %s", yesterday)
-                except Exception as e:
-                    logger.warning("Nutrition fetch error (non-fatal): %s", e)
-                    nutrition_data = NutritionData(date=yesterday)
 
             # --- Step 3: Sync workouts (must run before session plan) ---
             current_step = "sync workouts"
@@ -427,51 +394,7 @@ def main() -> None:
                 "workouts": workout_result,
             }
 
-            # --- Step 5b: Compute macro targets and nutrition averages ---
-            current_step = "compute macro targets"
-            macro_targets = None
-            nutrition_averages = None
-            with log_step(logger, "Compute macro targets"):
-                is_training = not session_plan.is_rest_day
-                weight_kg = body_comp_latest.weight_kg
-
-                # Check if yesterday was a training day (for accurate compensation)
-                yesterday_was_training = None
-                try:
-                    store_tmp = WorkoutStore()
-                    yesterday_was_training = store_tmp.had_workout_on(yesterday)
-                    store_tmp.close()
-                    logger.info("Yesterday was %s", "training" if yesterday_was_training else "rest")
-                except Exception:
-                    pass  # fall back to blended baseline
-
-                macro_targets = compute_macro_targets(
-                    weight_kg, is_training, nutrition_data,
-                    yesterday_was_training=yesterday_was_training,
-                )
-                if macro_targets is not None:
-                    logger.info(
-                        "Macro targets: %d cal | P %dg | C %dg | F %dg (%s)",
-                        macro_targets.calories, macro_targets.protein_g,
-                        macro_targets.carbs_g, macro_targets.fat_g,
-                        "training" if is_training else "rest",
-                    )
-
-                # Weekly averages from SQLite
-                store = WorkoutStore()
-                nutrition_history = store.get_nutrition_history(days=7)
-                store.close()
-                if nutrition_history:
-                    nutrition_averages = compute_nutrition_averages(nutrition_history)
-                    if nutrition_averages:
-                        logger.info(
-                            "Nutrition %d-day avg: %.0f cal | P %.0fg",
-                            nutrition_averages["days"],
-                            nutrition_averages["avg_calories"],
-                            nutrition_averages["avg_protein_g"],
-                        )
-
-            # --- Step 5c: Compute cardio plan ---
+            # --- Step 5b: Compute cardio plan ---
             current_step = "fetch cardio activities"
             cardio_recommendation = None
             with log_step(logger, "Fetch cardio activities and compute plan"):
@@ -547,14 +470,6 @@ def main() -> None:
                 except Exception as e:
                     logger.warning("Cardio plan error (non-fatal): %s", e)
                     cardio_recommendation = None
-
-            # Check max_tokens warning
-            if config.CLAUDE_MAX_TOKENS < 1500:
-                logger.warning(
-                    "max_tokens is %d (< 1500) -- nutrition coaching may be truncated. "
-                    "Consider increasing to 2000 in config.yaml.",
-                    config.CLAUDE_MAX_TOKENS,
-                )
 
             # --- Step 6: Build prompts ---
             current_step = "build prompts"
@@ -633,10 +548,6 @@ def main() -> None:
                     session_exercises=valid_exercises,
                     source_status=source_status,
                     session_plan=session_plan,
-                    nutrition_data=nutrition_data,
-                    macro_targets=macro_targets,
-                    nutrition_averages=nutrition_averages,
-                    yesterday_was_training=yesterday_was_training,
                     cardio_recommendation=cardio_recommendation,
                 )
 
@@ -669,9 +580,6 @@ def main() -> None:
                     bio=enriched_bio,
                     body_comp=body_comp_analysis,
                     source_status=source_status,
-                    nutrition_data=nutrition_data,
-                    macro_targets=macro_targets,
-                    nutrition_averages=nutrition_averages,
                 )
                 preview_dir = Path(config.LOG_DIR) / "dry_run"
                 preview_dir.mkdir(parents=True, exist_ok=True)
@@ -694,9 +602,6 @@ def main() -> None:
                         bio=enriched_bio,
                         body_comp=body_comp_analysis,
                         source_status=source_status,
-                        nutrition_data=nutrition_data,
-                        macro_targets=macro_targets,
-                        nutrition_averages=nutrition_averages,
                     )
                     today_label = date.today().strftime("%A, %B %-d")
                     if session_plan.is_rest_day:
