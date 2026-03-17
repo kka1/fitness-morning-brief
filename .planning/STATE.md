@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 02 (Reply watcher) complete.
+**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 03 (Mode-aware pipeline) complete.
 
 ## Current Position
 
 Phase: 16 of 16 (Conversational Email Replies)
-Plan: 2 of 3 in current phase
+Plan: 3 of 3 in current phase
 Status: In progress
-Last activity: 2026-03-17 -- Completed 16-02-PLAN.md (Reply watcher with IMAP polling and intent classification)
+Last activity: 2026-03-17 -- Completed 16-03-PLAN.md (Mode-aware morning pipeline for sick/vacation)
 
-Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 2/3 complete)
+Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 3/3 complete)
 
 ## v1 Performance (archived)
 
@@ -58,6 +58,8 @@ Key decisions relevant to v2:
 - Intent classification uses exact keyword matching, vacation uses regex patterns (16-02)
 - Keyword override emails use simple HTML, not Material Design template (16-02)
 - Short ambiguous replies (<3 words) get one clarification attempt only (16-02)
+- Mode text appended to system prompt (additive, not replacing) -- readiness context preserved (16-03)
+- Auto-expiry via ISO date string comparison at pipeline start (16-03)
 
 ### Pending Todos
 
@@ -78,5 +80,5 @@ Key decisions relevant to v2:
 ## Session Continuity
 
 Last session: 2026-03-17
-Stopped at: Completed 16-02-PLAN.md (Reply watcher with IMAP polling and intent classification)
+Stopped at: Completed 16-03-PLAN.md (Mode-aware morning pipeline for sick/vacation)
 Resume file: None
