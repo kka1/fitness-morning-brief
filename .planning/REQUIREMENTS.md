@@ -65,13 +65,13 @@
 
 ### Nutrition Coaching
 
-- [x] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API — Phase 14
-- [x] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope — Phase 14
-- [x] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets — Phase 14
-- [x] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day — Phase 14
-- [x] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching) — Phase 14
-- [x] **NUTR-06**: Pipeline computes weekly rolling average for each macro — Phase 14
-- [x] **NUTR-07**: System enforces 100-120g daily protein floor — Phase 14
+- [x] **NUTR-01**: Pipeline pulls yesterday's macros (carbs, fat, protein) from Fitbit food API — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-02**: Fitbit OAuth re-authorized with `nutrition` scope — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-03**: Brief displays yesterday's macro intake vs today's targets — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-04**: Claude adjusts today's macro targets based on training vs rest day — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-05**: Claude adjusts today's targets based on yesterday's intake (over/under coaching) — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-06**: Pipeline computes weekly rolling average for each macro — Phase 14 (disabled by user choice — quick-001)
+- [x] **NUTR-07**: System enforces 100-120g daily protein floor — Phase 14 (disabled by user choice — quick-001)
 
 ### Zone 2 Cardio
 
@@ -86,14 +86,14 @@
 
 ### Conversational Replies
 
-- [ ] **REPLY-01**: IMAP poller detects replies to the morning brief email — Phase 16
-- [ ] **REPLY-02**: Poller runs via launchd every 5 minutes, 8 AM - 12 PM daily — Phase 16
-- [ ] **REPLY-03**: "Resend" keyword triggers full pipeline re-run with fresh data — Phase 16
-- [ ] **REPLY-04**: Free-text reply interpreted by Claude and generates adjusted brief — Phase 16
-- [ ] **REPLY-05**: Adjusted brief sent as a new email (not thread reply) — Phase 16
-- [ ] **REPLY-06**: Loop prevention: system never replies to its own emails — Phase 16
-- [ ] **REPLY-07**: Claude sees the original brief context when interpreting adjustments — Phase 16
-- [ ] **REPLY-08**: Time constraint handling (e.g., "only 30 min today" adjusts workout) — Phase 16
+- [x] **REPLY-01**: IMAP poller detects replies to the morning brief email — Phase 16
+- [x] **REPLY-02**: Poller runs via launchd every 10 minutes, 10 AM - 1 PM daily — Phase 16
+- [x] **REPLY-03**: "Resend" keyword triggers full pipeline re-run with fresh data — Phase 16
+- [x] **REPLY-04**: Free-text reply interpreted by Claude and generates adjusted brief — Phase 16
+- [x] **REPLY-05**: Adjusted brief sent as a new email (not thread reply) — Phase 16
+- [x] **REPLY-06**: Loop prevention: system never replies to its own emails — Phase 16
+- [x] **REPLY-07**: Claude sees the original brief context when interpreting adjustments — Phase 16
+- [x] **REPLY-08**: Time constraint handling (e.g., "only 30 min today" adjusts workout) — Phase 16
 
 ## Future Requirements (v3+)
 
@@ -137,13 +137,13 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| NUTR-01 | Phase 14 | Complete |
-| NUTR-02 | Phase 14 | Complete |
-| NUTR-03 | Phase 14 | Complete |
-| NUTR-04 | Phase 14 | Complete |
-| NUTR-05 | Phase 14 | Complete |
-| NUTR-06 | Phase 14 | Complete |
-| NUTR-07 | Phase 14 | Complete |
+| NUTR-01 | Phase 14 | Complete (disabled) |
+| NUTR-02 | Phase 14 | Complete (disabled) |
+| NUTR-03 | Phase 14 | Complete (disabled) |
+| NUTR-04 | Phase 14 | Complete (disabled) |
+| NUTR-05 | Phase 14 | Complete (disabled) |
+| NUTR-06 | Phase 14 | Complete (disabled) |
+| NUTR-07 | Phase 14 | Complete (disabled) |
 | CARDIO-01 | Phase 15 | Complete |
 | CARDIO-02 | Phase 15 | Complete |
 | CARDIO-03 | Phase 15 | Complete |
@@ -152,14 +152,14 @@
 | CARDIO-06 | Phase 15 | Complete |
 | CARDIO-07 | Phase 15 | Complete |
 | CARDIO-08 | Phase 15 | Complete |
-| REPLY-01 | Phase 16 | Pending |
-| REPLY-02 | Phase 16 | Pending |
-| REPLY-03 | Phase 16 | Pending |
-| REPLY-04 | Phase 16 | Pending |
-| REPLY-05 | Phase 16 | Pending |
-| REPLY-06 | Phase 16 | Pending |
-| REPLY-07 | Phase 16 | Pending |
-| REPLY-08 | Phase 16 | Pending |
+| REPLY-01 | Phase 16 | Complete |
+| REPLY-02 | Phase 16 | Complete |
+| REPLY-03 | Phase 16 | Complete |
+| REPLY-04 | Phase 16 | Complete |
+| REPLY-05 | Phase 16 | Complete |
+| REPLY-06 | Phase 16 | Complete |
+| REPLY-07 | Phase 16 | Complete |
+| REPLY-08 | Phase 16 | Complete |
 
 **Coverage:**
 - v1 requirements: 49 total (all complete)
@@ -169,4 +169,4 @@
 
 ---
 *Requirements defined: 2026-03-04*
-*Last updated: 2026-03-13 -- v2 roadmap created (all 23 requirements mapped to Phases 14-16)*
+*Last updated: 2026-03-17 -- v2 audit gap fixes (REPLY marked complete, NUTR marked disabled, REPLY-02 spec updated)*
