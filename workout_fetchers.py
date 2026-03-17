@@ -323,6 +323,9 @@ def parse_strong_csv(csv_path: str | None = None) -> list[WorkoutSession]:
                 counters[exercise_name] = 0
             counters[exercise_name] += 1
 
+            # Detect failure tag: Strong marks failure sets with Set Order = "F"
+            strong_set_type = "failure" if set_order == "F" else "normal"
+
             exercise_set = ExerciseSet(
                 exercise_name=exercise_name,
                 set_index=counters[exercise_name],
@@ -331,6 +334,7 @@ def parse_strong_csv(csv_path: str | None = None) -> list[WorkoutSession]:
                 rpe=_to_optional_float(row[col["RPE"]]),
                 duration_seconds=_to_optional_int(row[col["Seconds"]]),
                 distance_meters=_to_optional_float(row[col["Distance (meters)"]]),
+                set_type=strong_set_type,
             )
             workouts[key]["sets"].append(exercise_set)
 

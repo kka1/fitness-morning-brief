@@ -1070,20 +1070,26 @@ def _parse_min_reps(rep_range: str) -> int:
 
 
 def _detect_failure(sets_raw: list[dict], max_reps: int | None) -> bool:
-    """Detect whether the last session showed failure (reps dropping across sets).
+    """Detect whether the last session showed failure.
 
     Returns True if:
-    - The last working set reps were <= first working set reps - 2 (significant drop), OR
-    - Any set dropped below the minimum of the rep range (if max_reps provided and range has a min)
+    - Any working set is tagged as "failure" (Strong CSV Set Order = "F"), OR
+    - The last working set reps were <= first working set reps - 2 (significant drop)
 
     Returns False if:
-    - Fewer than 2 working sets (can't detect failure)
+    - Fewer than 2 working sets and no failure-tagged sets
     - Reps stayed consistent or dropped only slightly (1 rep)
     """
+    # Check for Strong failure tag first
+    for s in sets_raw:
+        set_type = s.get("set_type", "normal") if isinstance(s, dict) else getattr(s, "set_type", "normal")
+        if set_type == "failure":
+            return True
+
     # Filter to working sets only (exclude warmup sets)
     working_sets = []
     for s in sets_raw:
-        set_type = s.get("set_type", "normal") if isinstance(s, dict) else "normal"
+        set_type = s.get("set_type", "normal") if isinstance(s, dict) else getattr(s, "set_type", "normal")
         if set_type != "warmup":
             reps = s.get("reps") if isinstance(s, dict) else getattr(s, "reps", None)
             if reps is not None:
