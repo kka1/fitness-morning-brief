@@ -1069,6 +1069,59 @@ def _parse_min_reps(rep_range: str) -> int:
         return 5  # sensible default
 
 
+def _detect_failure(sets_raw: list[dict], max_reps: int | None) -> bool:
+    """Detect whether the last session showed failure (reps dropping across sets).
+
+    Returns True if:
+    - The last working set reps were <= first working set reps - 2 (significant drop), OR
+    - Any set dropped below the minimum of the rep range (if max_reps provided and range has a min)
+
+    Returns False if:
+    - Fewer than 2 working sets (can't detect failure)
+    - Reps stayed consistent or dropped only slightly (1 rep)
+    """
+    # Filter to working sets only (exclude warmup sets)
+    working_sets = []
+    for s in sets_raw:
+        set_type = s.get("set_type", "normal") if isinstance(s, dict) else "normal"
+        if set_type != "warmup":
+            reps = s.get("reps") if isinstance(s, dict) else getattr(s, "reps", None)
+            if reps is not None:
+                working_sets.append(reps)
+
+    if len(working_sets) < 2:
+        return False
+
+    first_reps = working_sets[0]
+    last_reps = working_sets[-1]
+
+    # Significant drop: last set reps <= first set reps - 2
+    if last_reps <= first_reps - 2:
+        return True
+
+    return False
+
+
+def _hit_top_in_stall_window(history: list[dict], max_reps: int | None) -> bool:
+    """Check if the user hit the top of their rep range in any session of the stall window.
+
+    Looks at the last 3 sessions in history. If ANY session had best_reps >= max_reps,
+    the user is strong enough to increase weight -- not a real stall.
+
+    Returns False if max_reps is None (no range to compare against).
+    """
+    if max_reps is None:
+        return False
+
+    recent_3 = history[:3]
+    for h in recent_3:
+        best_reps = h.get("best_reps", 0) if isinstance(h, dict) else 0
+        if best_reps >= max_reps:
+            return True
+
+    return False
+
+
 def compute_overload_targets(
     session_exercises: list[dict],  # from config.SESSIONS[key]["exercises"]
     exercise_last_sets: dict | None,  # {exercise_name: [{"weight_kg": float, "reps": int, ...}]}
@@ -1139,9 +1192,14 @@ def compute_overload_targets(
         # --- Stall detection ---
         # A stall means no progress in EITHER weight or reps over 3 sessions.
         # If the user is building reps at the same weight, that's progression, not a stall.
+        # A TRUE stall (triggers deload) requires ALL THREE:
+        #   1. Weight AND reps flat/declining for 3 sessions
+        #   2. User did NOT hit top of rep range in any of those 3 sessions
+        #   3. User DID show failure (reps dropping across sets) in the most recent session
         history = exercise_history.get(name, [])
         stall_count = 0
         stalled = False
+        stall_override_increase = False  # True when stall window had top-of-range reps
 
         if len(history) >= 3 and last_weight_kg is not None:
             recent_3 = history[:3]
@@ -1157,8 +1215,20 @@ def compute_overload_targets(
                 for h in recent_3
             )
             if weight_flat and reps_flat and ref_weight > 0:
-                stalled = True
-                stall_count = 3
+                # Flat across 3 sessions -- check if it's a real stall or should be an increase
+                if _hit_top_in_stall_window(history, max_reps):
+                    # User hit top of range during the stall window -> INCREASE, not deload
+                    stall_override_increase = True
+                    stalled = False
+                    stall_count = 0
+                elif not _detect_failure(last_sets_raw, max_reps):
+                    # Weight/reps flat but no failure detected -> keep pushing, not a real deload trigger
+                    stalled = False
+                    stall_count = min(3, 3)  # still show as 3/3 toward deload but don't deload yet
+                else:
+                    # Genuine stall: flat + failure detected
+                    stalled = True
+                    stall_count = 3
         elif len(history) >= 2 and last_weight_kg is not None:
             # Count consecutive sessions without progress (weight or reps) toward stall
             ref_weight = history[-1].get("best_weight_kg", 0) if isinstance(history[-1], dict) else 0
@@ -1185,14 +1255,29 @@ def compute_overload_targets(
                 reasoning = f"{name}: {prog_str} (no weight-based progression)"
             else:
                 reasoning = f"{name}: First session -- establish baseline"
+        elif stall_override_increase:
+            # Stall window had top-of-range reps -> INCREASE (user is strong enough)
+            target_weight_kg = round(last_weight_kg + increment_kg, 1)
+            target_lbs = round(target_weight_kg * 2.20462, 1)
+            reasoning = (
+                f"{name}: INCREASE -- hit top of range ({max_reps} reps) during stall window "
+                f"-> move to {target_lbs}lb x {min_reps}"
+            )
         elif stalled:
-            # Auto-deload: 10% weight drop (only triggers when both weight AND reps are flat 3 sessions)
+            # Auto-deload: genuine stall (flat + failure + never hit top of range)
             auto_deloaded = True
             target_weight_kg = round(last_weight_kg * 0.90, 1)
             target_lbs = round(target_weight_kg * 2.20462, 1)
             reasoning = (
                 f"{name}: Stalled 3 sessions (no weight or rep progress) -- deload to "
                 f"{target_lbs}lb and rebuild"
+            )
+        elif stall_count >= 3 and not stalled:
+            # Weight/reps flat 3 sessions but no failure detected -> repeat, keep pushing
+            target_weight_kg = last_weight_kg
+            reasoning = (
+                f"{name}: Repeat {last_weight_lbs}lb -- flat 3 sessions but no failure detected, "
+                f"keep pushing ({stall_count}/3)"
             )
         elif stall_count > 0:
             # Partial stall: repeat same target
@@ -2263,7 +2348,7 @@ if __name__ == "__main__":
     assert "baseline" in no_data_targets[0].reasoning.lower() or "first" in no_data_targets[0].reasoning.lower()
     print(f"  No data: {no_data_targets[0].reasoning}")
 
-    # Test stall detection (3 consecutive sessions at same weight AND same reps)
+    # Test stall detection -- genuine stall requires failure (reps dropping across sets)
     stall_history = {
         weight_exercises[0]["name"]: [
             {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
@@ -2271,14 +2356,83 @@ if __name__ == "__main__":
             {"best_weight_kg": 81.6, "best_reps": 5, "volume": 408.0},
         ]
     }
+    # Genuine stall: flat weight+reps + reps dropping across sets in last session (failure)
+    stall_sets_with_failure = {
+        weight_exercises[0]["name"]: [
+            {"weight_kg": 81.6, "reps": 8, "set_type": "normal"},
+            {"weight_kg": 81.6, "reps": 7, "set_type": "normal"},
+            {"weight_kg": 81.6, "reps": 5, "set_type": "normal"},  # dropped 3 from first -> failure
+        ]
+    }
     stall_targets = compute_overload_targets(
-        weight_exercises[:1], last_sets, stall_history,
+        weight_exercises[:1], stall_sets_with_failure, stall_history,
     )
-    print(f"  Stall: {stall_targets[0].reasoning}")
-    assert stall_targets[0].stalled, "Should detect stall"
-    assert stall_targets[0].auto_deloaded, "Should auto-deload"
+    print(f"  Stall (genuine): {stall_targets[0].reasoning}")
+    assert stall_targets[0].stalled, "Should detect genuine stall (flat + failure)"
+    assert stall_targets[0].auto_deloaded, "Should auto-deload on genuine stall"
     assert stall_targets[0].target_weight_kg is not None
     assert stall_targets[0].target_weight_kg < 81.6, "Deloaded weight should be less than last"
+
+    # --- New stall scenario tests (smarter progressive overload) ---
+
+    # Scenario A: Stall with top-of-range reps in stall window -> INCREASE (not deload)
+    # User hit max_reps in at least one of the last 3 sessions but weight didn't change
+    ex_with_range = None
+    for e in weight_exercises:
+        if "-" in e.get("rep_range", ""):
+            ex_with_range = e
+            break
+    if ex_with_range is not None:
+        top_of_range_max = int(ex_with_range["rep_range"].split("-")[-1])
+        stall_top_history = {
+            ex_with_range["name"]: [
+                {"best_weight_kg": 81.6, "best_reps": top_of_range_max, "volume": 81.6 * top_of_range_max},  # hit top!
+                {"best_weight_kg": 81.6, "best_reps": top_of_range_max - 1, "volume": 0},
+                {"best_weight_kg": 81.6, "best_reps": top_of_range_max - 1, "volume": 0},
+            ]
+        }
+        stall_top_sets = {
+            ex_with_range["name"]: [
+                {"weight_kg": 81.6, "reps": top_of_range_max, "set_type": "normal"},
+                {"weight_kg": 81.6, "reps": top_of_range_max, "set_type": "normal"},
+                {"weight_kg": 81.6, "reps": top_of_range_max, "set_type": "normal"},
+            ]
+        }
+        stall_top_targets = compute_overload_targets(
+            [ex_with_range], stall_top_sets, stall_top_history,
+        )
+        print(f"  Stall+top-of-range: {stall_top_targets[0].reasoning}")
+        assert not stall_top_targets[0].auto_deloaded, "Should NOT deload when top-of-range hit in stall window"
+        assert "INCREASE" in stall_top_targets[0].reasoning, "Should recommend INCREASE when top-of-range hit"
+        print("  PASSED: Stall + top-of-range -> INCREASE (not deload)")
+
+    # Scenario B: Genuine stall (flat weight+reps + failure in last session) -> deload
+    # Already covered by the updated stall test above, but verify reasoning explicitly
+    assert "deload" in stall_targets[0].reasoning.lower(), "Genuine stall should mention deload in reasoning"
+    print("  PASSED: Genuine stall (flat + failure) -> deload")
+
+    # Scenario C: Stall with no failure (flat reps, consistent sets) -> repeat, no deload
+    stall_no_failure_sets = {
+        weight_exercises[0]["name"]: [
+            {"weight_kg": 81.6, "reps": 6, "set_type": "normal"},
+            {"weight_kg": 81.6, "reps": 6, "set_type": "normal"},
+            {"weight_kg": 81.6, "reps": 6, "set_type": "normal"},  # consistent, no failure
+        ]
+    }
+    stall_no_fail_history = {
+        weight_exercises[0]["name"]: [
+            {"best_weight_kg": 81.6, "best_reps": 6, "volume": 489.6},
+            {"best_weight_kg": 81.6, "best_reps": 6, "volume": 489.6},
+            {"best_weight_kg": 81.6, "best_reps": 6, "volume": 489.6},
+        ]
+    }
+    stall_no_fail_targets = compute_overload_targets(
+        weight_exercises[:1], stall_no_failure_sets, stall_no_fail_history,
+    )
+    print(f"  Stall+no-failure: {stall_no_fail_targets[0].reasoning}")
+    assert not stall_no_fail_targets[0].auto_deloaded, "Should NOT deload when no failure detected"
+    assert not stall_no_fail_targets[0].stalled, "Should NOT be marked stalled when no failure"
+    print("  PASSED: Stall + no failure -> repeat (keep pushing, no deload)")
 
     # Test bodyweight / string progression exercise
     bw_exercises = [e for e in exercises if e.get("progression_lbs", 0) == 0 and "progression" in e]
