@@ -1379,11 +1379,13 @@ def compute_overload_targets(
 # 3. System prompt
 # ---------------------------------------------------------------------------
 
-def build_system_prompt(readiness_status: str = "green") -> str:
+def build_system_prompt(readiness_status: str = "green", mode: str | None = None) -> str:
     """Build the Claude system prompt from config.
 
     Args:
         readiness_status: "green", "yellow", or "red" — adjusts loading advice.
+        mode: Optional multi-day mode ("sick", "vacation") that overrides
+              workout recommendations while keeping biometric context.
 
     # SEC-08: PII audit — this function must NEVER include:
     # - User name, email address (config.EMAIL_ADDRESS)
@@ -1491,7 +1493,33 @@ def build_system_prompt(readiness_status: str = "green") -> str:
         "Do NOT rename, reorder, or omit any section.\n"
     )
 
-    return base + loading + exercise_rules + cardio_rules + section_format + "Be direct and specific. No fluff."
+    prompt = base + loading + exercise_rules + cardio_rules + section_format + "Be direct and specific. No fluff."
+
+    # --- Multi-day mode overrides (sick/vacation) ---
+    if mode == "sick":
+        prompt += (
+            "\n\n"
+            "MODE OVERRIDE — SICK:\n"
+            "The user is currently sick. Override all training recommendations:\n"
+            "- Recommend complete rest, hydration, and sleep.\n"
+            "- No strength training, no cardio.\n"
+            "- Suggest gentle mobility/stretching only if they're feeling slightly better.\n"
+            "- Keep the brief short and recovery-focused.\n"
+            "- End with: \"Reply BACK when you're feeling better and ready to train again.\"\n"
+        )
+    elif mode == "vacation":
+        prompt += (
+            "\n\n"
+            "MODE OVERRIDE — VACATION:\n"
+            "The user is currently traveling with no gym access. Override training recommendations:\n"
+            "- Recommend bodyweight-only workouts, no equipment needed.\n"
+            "- Keep sessions under 30 minutes, suitable for a hotel room.\n"
+            "- Include exercises like push-ups, squats, lunges, planks, burpees.\n"
+            "- Still include readiness assessment and body recomp sections as normal.\n"
+            "- End with: \"Reply BACK when you're home and ready for normal training.\"\n"
+        )
+
+    return prompt
 
 
 # ---------------------------------------------------------------------------
