@@ -73,7 +73,7 @@ def connect_imap() -> imaplib.IMAP4_SSL:
     Raises imaplib.IMAP4.error on auth/connection failure.
     """
     conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=IMAP_TIMEOUT)
-    conn.login(config.EMAIL_ADDRESS, config.GMAIL_APP_PASSWORD)
+    conn.login(config.SENDER_EMAIL, config.GMAIL_APP_PASSWORD)
     conn.select("INBOX")
     return conn
 
