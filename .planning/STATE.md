@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Remove morning decision fatigue -- wake up, open email, know exactly what to do with enough reasoning to trust or override the recommendation.
-**Current focus:** v2 Phase 16 in progress -- Conversational email replies. Plan 03 (Mode-aware pipeline) complete.
+**Current focus:** v2 Phase 16 COMPLETE -- Conversational email replies fully implemented and verified. v2 milestone ready for audit.
 
 ## Current Position
 
 Phase: 16 of 16 (Conversational Email Replies)
-Plan: 3 of 3 in current phase
-Status: In progress
-Last activity: 2026-03-17 -- Completed 16-03-PLAN.md (Mode-aware morning pipeline for sick/vacation)
+Plan: 4 of 4 in current phase (all complete)
+Status: COMPLETE — human-verified
+Last activity: 2026-03-17 -- Completed 16-04-PLAN.md (Claude adjustment, mode handlers, launchd, E2E verification)
 
-Progress: [██████████████████████████████] 99% (v1 complete, v2 phase 16 plan 3/3 complete)
+Progress: [██████████████████████████████] 100% (v1 complete, v2 complete)
 
 ## v1 Performance (archived)
 
@@ -49,6 +49,7 @@ Key decisions relevant to v2:
 - Resting HR falls back to 70 bpm when unavailable (15-02)
 - Activity date extracted from Fitbit startTime ISO string, duration_ms -> minutes (15-03)
 - Cardio pipeline is non-fatal: errors logged and skipped (15-03)
+- Adjustment prompt preserves cardio section unless user explicitly changes/removes it (quick-003)
 - True stall requires 3 conditions: flat 3 sessions + failure detected + no top-of-range hit (quick-002)
 - Failure = >= 2 rep drop from first to last working set in same session (quick-002)
 - Stall with no failure = repeat recommendation, not deload (quick-002)
@@ -76,9 +77,10 @@ Key decisions relevant to v2:
 |---|-------------|------|--------|-----------|
 | 001 | Remove nutrition from emails, send time to 10 AM, reply window 10-1 PM | 2026-03-17 | 576e9db | [001-remove-nutrition-from-emails-send-time-t](./quick/001-remove-nutrition-from-emails-send-time-t/) |
 | 002 | Smarter progressive overload: failure detection, 3-condition stall, no-failure repeat path | 2026-03-17 | edfe442 | [002-smarter-progressive-overload-logic](./quick/002-smarter-progressive-overload-logic/) |
+| 003 | Fix v2 audit gaps: cardio preservation in adjustment prompt, REQUIREMENTS.md accuracy | 2026-03-17 | ef0eeae | [003-fix-v2-audit-gaps-cardio-prompt-req-docs](./quick/003-fix-v2-audit-gaps-cardio-prompt-req-docs/) |
 
 ## Session Continuity
 
 Last session: 2026-03-17
-Stopped at: Completed 16-03-PLAN.md (Mode-aware morning pipeline for sick/vacation)
+Stopped at: quick-003 complete. v2 audit gaps closed.
 Resume file: None
