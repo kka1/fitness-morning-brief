@@ -1394,6 +1394,8 @@ def call_claude(system_prompt: str, user_prompt: str) -> tuple[str, str]:
 
     stop_reason is 'end_turn' for normal completion or 'max_tokens' if truncated.
     Uses model, temperature, and max_tokens from config.yaml (via config.py).
+    Raises anthropic.APIError on API-level failures (model retired, auth error, etc.)
+    so callers can fall back to the template brief.
     """
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
 
@@ -1671,7 +1673,17 @@ def generate_brief(
     3. If still invalid, return template fallback from engine data
     """
     # Attempt 1
-    text, stop_reason = call_claude(system_prompt, user_prompt)
+    try:
+        text, stop_reason = call_claude(system_prompt, user_prompt)
+    except anthropic.APIError as api_err:
+        logger.error("Claude API error on attempt 1 (model=%s): %s — using fallback brief",
+                     config.CLAUDE_MODEL, api_err)
+        return BriefResult(
+            text=build_fallback_brief(readiness, session_plan_text, body_comp_summary, engine_targets),
+            source="fallback",
+            validation=None,
+        )
+
     validation = validate_brief(text, stop_reason, valid_exercises, engine_targets)
     logger.debug("Attempt 1 — valid=%s, missing=%s, hallucinated=%s, truncated=%s",
                  validation.is_valid, validation.missing_sections,
@@ -1708,7 +1720,17 @@ def generate_brief(
         )
 
     stricter_prompt = user_prompt + "\n\n" + "\n\n".join(retry_additions)
-    text2, stop_reason2 = call_claude(system_prompt, stricter_prompt)
+    try:
+        text2, stop_reason2 = call_claude(system_prompt, stricter_prompt)
+    except anthropic.APIError as api_err:
+        logger.error("Claude API error on attempt 2 (model=%s): %s — using fallback brief",
+                     config.CLAUDE_MODEL, api_err)
+        return BriefResult(
+            text=build_fallback_brief(readiness, session_plan_text, body_comp_summary, engine_targets),
+            source="fallback",
+            validation=validation,
+        )
+
     validation2 = validate_brief(text2, stop_reason2, valid_exercises, engine_targets)
     logger.debug("Attempt 2 — valid=%s, missing=%s, hallucinated=%s, truncated=%s",
                  validation2.is_valid, validation2.missing_sections,
