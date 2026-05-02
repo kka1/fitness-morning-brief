@@ -14,7 +14,7 @@ goal: "body recomposition"
 
 # Claude API settings (all optional — sensible defaults if omitted)
 claude:
-  model: "claude-sonnet-4-20250514"
+  model: "claude-sonnet-4-6"
   temperature: 0.3
   max_tokens: 1000
 

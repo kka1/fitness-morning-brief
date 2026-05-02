@@ -146,7 +146,7 @@ PRS: dict = _program.get("prs", {})
 
 # Claude API configuration (optional in config.yaml — sensible defaults)
 _claude = _program.get("claude", {})
-CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-20250514")
+CLAUDE_MODEL: str = _claude.get("model", "claude-sonnet-4-6")
 CLAUDE_TEMPERATURE: float = _claude.get("temperature", 0.3)
 CLAUDE_MAX_TOKENS: int = _claude.get("max_tokens", 1000)
 
